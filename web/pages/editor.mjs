@@ -20,6 +20,7 @@ import {
 } from '../lib.mjs';
 import Canvas from '../components/canvas.mjs';
 import PagePanel from '../components/page-panel.mjs';
+import Select from '../components/select.mjs';
 import ItemForm from '../components/item-form.mjs';
 import { TYPES, itemType } from '../../config/manga.mjs';
 import { PromptPanel, HistoryPanel, ChangesPanel } from '../components/workbench.mjs';
@@ -589,8 +590,8 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       if (f.default !== undefined) patch[f.key] = f.default;
       else if (f.type === 'tags' || f.type === 'palette') patch[f.key] = [];
     }
-    const bbox = type === 'bubble' ? [400, 140, 680, 320] : type === 'native' ? [40, 40, 400, 160] : type === 'character' ? [40, 900, 300, 1240] : [40, 420, 728, 780];
-    const item = createItem(type, { bbox, ...(type === 'bubble' ? { text: 'New line' } : {}), ...patch });
+    const bbox = type === 'bubble' ? [400, 140, 680, 320] : type === 'title' ? [40, 40, 560, 120] : type === 'native' ? [40, 40, 400, 160] : type === 'character' ? [40, 900, 300, 1240] : [40, 420, 728, 780];
+    const item = createItem(type, { bbox, ...(type === 'bubble' ? { text: 'New line' } : {}), ...(type === 'title' ? { text: 'Title' } : {}), ...patch });
     mutate((cur) => ({ ...cur, items: [...cur.items, item] }));
     select({ kind: item.type, id: item.id });
     if (type === 'character') toast('Select who this is in the right panel');
@@ -635,6 +636,13 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     setTab(key);
     if (key === 'changes') loadChanges();
     setDockCollapsed(false);
+  }
+
+  function showValidation() {
+    openTab('prompt');
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      document.getElementById('validation-panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }));
   }
 
   const workbenchBody =
@@ -715,11 +723,11 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
           onInput=${(e) => mutate({ title: e.currentTarget.value })}
         />
         <span class="meta">${page.size[0]}×${page.size[1]} · ${page.items.length} items - rev ${page.rev}</span>
-        ${errors.length
-          ? html`<span class="tag" style="background:var(--danger);color:#fff">${errors.length} errors</span>`
-          : warns.length
-            ? html`<span class="tag">${warns.length} warnings</span>`
-            : null}
+        ${errors.length || warns.length
+          ? html`<button class="status-tag ${errors.length ? 'bad' : 'warn'}" onClick=${showValidation} title="Open validation details">
+              ${errors.length ? `${errors.length} errors` : `${warns.length} warnings`}
+            </button>`
+          : null}
         <div class="spacer"></div>
         <div class="head-group actions">
           <button class="btn ghost" onClick=${undo} title="Ctrl+Z">Undo</button>
@@ -805,9 +813,12 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
                   </label>
                   <label class="pop-row">
                     <span>Grid</span>
-                    <select class="select" style="width:76px;padding:2px 18px 2px 6px;font-size:11px" value=${grid} onChange=${(e) => setGrid(Number(e.currentTarget.value))}>
-                      ${[1, 2, 4, 8, 16].map((n) => html`<option value=${n}>${n}px</option>`)}
-                    </select>
+                    <${Select}
+                      class="select-sm"
+                      value=${String(grid)}
+                      options=${[1, 2, 4, 8, 16].map((n) => ({ value: String(n), label: `${n}px` }))}
+                      onChange=${(v) => setGrid(Number(v))}
+                    />
                   </label>
                 </div>`
               : null}
@@ -873,29 +884,25 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
               <div class="export-range">
                 <div class="field">
                   <label>Start page</label>
-                  <select
-                    class="select"
-                    value=${exportRange.from}
-                    onChange=${(e) => {
-                      const from = Number(e.currentTarget.value);
+                  <${Select}
+                    value=${String(exportRange.from)}
+                    options=${exportSorted.map((p) => ({ value: String(p.index), label: `Page ${p.index}${p.title ? ` · ${p.title}` : ''}` }))}
+                    onChange=${(v) => {
+                      const from = Number(v);
                       setExportRange({ from, to: Math.max(from, exportRange.to) });
                     }}
-                  >
-                    ${exportSorted.map((p) => html`<option value=${p.index}>${`Page ${p.index}${p.title ? ` · ${p.title}` : ''}`}</option>`)}
-                  </select>
+                  />
                 </div>
                 <div class="field">
                   <label>End page</label>
-                  <select
-                    class="select"
-                    value=${exportRange.to}
-                    onChange=${(e) => {
-                      const to = Number(e.currentTarget.value);
+                  <${Select}
+                    value=${String(exportRange.to)}
+                    options=${exportSorted.map((p) => ({ value: String(p.index), label: `Page ${p.index}${p.title ? ` · ${p.title}` : ''}` }))}
+                    onChange=${(v) => {
+                      const to = Number(v);
                       setExportRange({ from: Math.min(exportRange.from, to), to });
                     }}
-                  >
-                    ${exportSorted.map((p) => html`<option value=${p.index}>${`Page ${p.index}${p.title ? ` · ${p.title}` : ''}`}</option>`)}
-                  </select>
+                  />
                 </div>
               </div>
 

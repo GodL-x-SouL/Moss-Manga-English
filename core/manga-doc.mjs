@@ -9,9 +9,11 @@
 // Dimensions must be multiples of 16, so W/2 and H/2 are integers.
 
 export const GRID = 16;
-export const DEFAULT_SIZE = [768, 1280];
+export const DEFAULT_SIZE = [1088, 1920];
 
 export const SIZE_PRESETS = {
+  'full-hd': { name: 'Full HD portrait 1088×1920', size: [1088, 1920], manga: true },
+  'full-hd-wide': { name: 'Full HD landscape 1920×1088', size: [1920, 1088], manga: true },
   page: { name: 'Storyboard page 768×1280', size: [768, 1280], manga: true },
   'page-hd': { name: 'Storyboard page HD 1152×1920', size: [1152, 1920], manga: true },
   square: { name: 'Square 1024×1024', size: [1024, 1024], manga: false },
@@ -117,8 +119,21 @@ export function createBubbleItem(patch = {}) {
     bbox: [40, 40, 240, 140],
     kind: 'speech',
     text: '',
-    size: 22,
+    size: 28,
     // vertical not set = follow the page's global setting
+    ...patch,
+  };
+}
+
+export function createTitleItem(patch = {}) {
+  return {
+    type: 'title',
+    id: uid('tt'),
+    bbox: [40, 40, 560, 120],
+    text: 'Title',
+    size: 40,
+    font: 'sans',
+    align: 'center',
     ...patch,
   };
 }
@@ -151,6 +166,7 @@ export function createItem(type = 'panel', patch = {}) {
     type = patch.type || 'panel';
   }
   if (type === 'bubble') return createBubbleItem(patch);
+  if (type === 'title') return createTitleItem(patch);
   if (type === 'native') return createNativeItem(patch);
   if (type === 'character') return createCharacterItem(patch);
   return createPanelItem(patch);
@@ -198,6 +214,8 @@ function normalizeBubbleItem(b) {
     kind: b.kind || b.bubbleType || 'speech',
     text: String(b.text || ''),
     size: Number(b.size || b.fontSize) || 22,
+    font: ['sans', 'serif', 'mono'].includes(b.font) ? b.font : 'sans',
+    align: ['left', 'center', 'right'].includes(b.align) ? b.align : 'center',
     ...(typeof b.vertical === 'boolean' ? { vertical: b.vertical } : {}),
     ...(b.desc ? { desc: String(b.desc) } : {}),
     ...common(b),

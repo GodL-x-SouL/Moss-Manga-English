@@ -7,8 +7,8 @@
   <!-- Applied before styles to avoid a flash when switching themes -->
   <script>
     try {
-      const saved = localStorage.getItem('moss.theme');
-      if (saved === 'dark' || saved === 'light') document.documentElement.dataset.theme = saved;
+      const saved = localStorage.getItem('moss.theme2');
+      document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
     } catch (e) {
       /* If private mode blocks storage, use defaults */
     }

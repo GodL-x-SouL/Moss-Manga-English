@@ -66,7 +66,7 @@ node manga.mjs serve --port 5123
 
 **Once you have the address, ask both things at once:**
 
-> 1. (Only for a new project) What art style do you want for this project: black-and-white screentone / color / line art? Canvas 768×1280 or something else (a multiple of 16)?
+> 1. (Only for a new project) What art style do you want for this project: black-and-white screentone / color / line art? Canvas 1088×1920 (Full HD portrait, a multiple of 16) or something else?
 > 2. How should we start: **I'll start brainstorming directly**, or **you take a look in the web UI and arrange things yourself**?
 
 - If they choose "I'll take a look first" → run `node manga.mjs open` to open the browser, then **stop here and wait for their reply**; don't start planning the storyboard yourself, and don't secretly create a project
@@ -83,7 +83,7 @@ Decide the characters, the scene, and what this page should advance. First write
 ### Steps 2–3: Create the project and page
 
 ```bash
-node manga.mjs project new --name "Project Name" --canvas 768x1280   # The first time drawing this project
+node manga.mjs project new --name "Project Name" --canvas 1088x1920   # The first time drawing this project
 node manga.mjs page new --title "Page 1"
 ```
 

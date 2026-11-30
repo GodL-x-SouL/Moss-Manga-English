@@ -95,7 +95,7 @@ export async function createProject(dir, { name, size = 'page', canvas, defaults
     slug,
     name: String(name || slug),
     size,
-    canvas: Array.isArray(canvas) ? canvas : [768, 1280],
+    canvas: Array.isArray(canvas) ? canvas : [1088, 1920],
     defaults: defaults || { style: 'mono', vertical: true },
     characters: [],
     pages: [],

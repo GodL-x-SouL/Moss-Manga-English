@@ -4,6 +4,7 @@
 import { html, cls } from '../lib.mjs';
 import { fieldsOf, itemType, optionsOf, fieldHint } from '../../config/manga.mjs';
 import AdvancedBox, { splitFields } from './advanced.mjs';
+import Select from './select.mjs';
 
 const TYPE_LABEL = (key) => itemType(key)?.label || key;
 
@@ -30,14 +31,11 @@ export function Field({ field, value, onChange, characters, item }) {
     const hint = fieldHint(field, ctx);
     return html`<div class="field">
       ${label}
-      <select
-        class="select"
+      <${Select}
         value=${value ?? field.default ?? ''}
-        onChange=${(e) => onChange(e.currentTarget.value === '' ? undefined : e.currentTarget.value)}
-      >
-        ${options.map((option) => html`<option value=${option.value}>${option.label}</option>`)}
-        <option value="">X Clear</option>
-      </select>
+        options=${[...options, { value: '', label: 'Clear' }]}
+        onChange=${(v) => onChange(v === '' ? undefined : v)}
+      />
       ${hint ? html`<span class="hint">${hint}</span>` : null}
     </div>`;
   }
@@ -126,14 +124,13 @@ export default function ItemForm({ item, patchItem, removeItem, onBack, onCopy, 
       <button class="btn sm ghost" onClick=${() => removeItem(item.id)}>Delete</button>
     </div>
 
-    <div class="field">
-      <label>Coordinates x1 / y1 / x2 / y2</label>
-      <div class="row">
-        ${item.bbox.map(
-          (v, i) => html`<input
+    <div class="coord-grid">
+      ${item.bbox.map(
+        (v, i) => html`<div class="field">
+          <label>${['x1', 'y1', 'x2', 'y2'][i]}</label>
+          <input
             class="input"
             type="number"
-            style="width:25%"
             value=${Math.round(v)}
             onInput=${(e) => {
               const bbox = [...item.bbox];
@@ -141,8 +138,8 @@ export default function ItemForm({ item, patchItem, removeItem, onBack, onCopy, 
               patchItem(item.id, { bbox });
             }}
           />
-        `)}
-      </div>
+        </div>`
+      )}
     </div>
 
     ${basicFields.map(renderField)}

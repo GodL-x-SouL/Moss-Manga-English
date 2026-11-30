@@ -33,7 +33,7 @@ export function defaultConfig() {
     workflow: { name: '' },
     edit: { name: '' },
     // Page-level defaults: inherited when creating projects/pages
-    defaults: { canvas: [768, 1280], style: 'mono', vertical: true },
+    defaults: { canvas: [1088, 1920], style: 'mono', vertical: true },
     // Workflow params: keys are placeholder names, values are user-supplied (no whitelist in code)
     params: {},
     createdAt: now(),

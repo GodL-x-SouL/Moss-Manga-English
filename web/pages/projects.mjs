@@ -1,19 +1,13 @@
 // Project list page.
 
-import { html, api, apiDelete, go, useState, useEffect, toast } from '../lib.mjs';
-
-const SIZES = [
-  ['page', 'Storyboard page 768x1280'],
-  ['page-hd', 'Storyboard HD 1152x1920'],
-  ['square', 'Square 1024x1024'],
-  ['wide', 'Landscape 1536x1024'],
-];
+import { html, api, apiDelete, go, useState, useEffect, toast, CANVAS_PRESETS, canvasPresetValue } from '../lib.mjs';
+import Select from '../components/select.mjs';
 
 export default function ProjectsPage() {
   const [list, setList] = useState(null);
   const [error, setError] = useState('');
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState({ name: '', width: 768, height: 1280, withSamplePage: true });
+  const [form, setForm] = useState({ name: '', width: 1088, height: 1920, withSamplePage: true });
   const [busy, setBusy] = useState(false);
 
   async function load() {
@@ -38,7 +32,7 @@ export default function ProjectsPage() {
         body: { name: form.name.trim() || 'Untitled project', canvas: [form.width, form.height], withSamplePage: form.withSamplePage },
       });
       setCreating(false);
-      setForm({ name: '', width: 768, height: 1280, withSamplePage: true });
+      setForm({ name: '', width: 1088, height: 1920, withSamplePage: true });
       go(`/p/${project.slug}`);
     } catch (err) {
       toast(err.message, 'bad');
@@ -115,14 +109,25 @@ export default function ProjectsPage() {
                   onKeyDown=${(e) => e.key === 'Enter' && create()}
                 />
               </div>
+              <div class="field">
+                <label>Resolution preset</label>
+                <${Select}
+                  value=${canvasPresetValue(form.width, form.height)}
+                  options=${[...CANVAS_PRESETS, { value: 'custom', label: 'Custom size' }]}
+                  onChange=${(v) => {
+                    const p = CANVAS_PRESETS.find((x) => x.value === v);
+                    if (p) setForm({ ...form, width: p.width, height: p.height });
+                  }}
+                />
+              </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
                 <div class="field">
                   <label>Canvas width (multiple of 16)</label>
-                  <input class="input" type="number" step="16" value=${form.width} onInput=${(e) => setForm({ ...form, width: Number(e.currentTarget.value) || 768 })} />
+                  <input class="input" type="number" step="16" value=${form.width} onInput=${(e) => setForm({ ...form, width: Number(e.currentTarget.value) || 1088 })} />
                 </div>
                 <div class="field">
                   <label>Canvas height (multiple of 16)</label>
-                  <input class="input" type="number" step="16" value=${form.height} onInput=${(e) => setForm({ ...form, height: Number(e.currentTarget.value) || 1280 })} />
+                  <input class="input" type="number" step="16" value=${form.height} onInput=${(e) => setForm({ ...form, height: Number(e.currentTarget.value) || 1920 })} />
                 </div>
               </div>
               <label class="chk">

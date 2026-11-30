@@ -220,6 +220,10 @@ No number completion, no position inference, no appearance injection — **unles
 
 ## 5. bubble
 
+**Bubble items are editor-only.** They stay in the page JSON and the web editor draws them over the generated image, but `compile` sends nothing to the image model. Generated pages contain only panels and their visual contents — never text, lettering, speech bubbles, titles, or captions.
+
+Click **+ Speech bubble** in the canvas toolbar to drop a ready-made white speech bubble over the image, then drag it into place and type its text in the right panel. **+ Title strip** adds a ready-made white title band the same way. These overlays stay visible even when "Hide layout info" is on — only the guide boxes for panels/characters are hidden.
+
 | Field | Value |
 | --- | --- |
 | `bbox` | same as above. Bubbles should be **narrow and tall**; see `TECHNIQUES.md` "Text" for size and font size |
@@ -313,7 +317,7 @@ Only one system: **top-left origin, absolute pixels `[x1,y1,x2,y2]`**.
 
 `size` is `[width, height]`, **both must be multiples of 16** (so that `W/2` and `H/2` are integers).
 
-Project presets `size`: `page` 768×1280 / `page-hd` 1152×1920 / `square` 1024×1024 / `wide` 1536×1024.
+Project presets `size`: `full-hd` 1088×1920 / `full-hd-wide` 1920×1088 / `page` 768×1280 / `page-hd` 1152×1920 / `square` 1024×1024 / `wide` 1536×1024. All dimensions are multiples of 16.
 For a new project, use `--canvas` to give pixels directly. **See `TECHNIQUES.md` "Size" for how to choose**.
 
 ## 10. Validation invariants

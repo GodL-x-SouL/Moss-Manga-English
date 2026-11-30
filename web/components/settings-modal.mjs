@@ -2,6 +2,7 @@
 // No hard-coded names like steps/cfg/lora -- whatever placeholders the workflow has, that is what gets rendered.
 
 import { html, api, apiPut, useState, useEffect, toast } from '../lib.mjs';
+import Select from './select.mjs';
 
 /** These are always filled by code, not shown in the form */
 const AUTO = ['prompt', 'width', 'height', 'seed', 'image'];
@@ -166,14 +167,12 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
           </header>
           <div class="body">
             <div class="row">
-              <select
-                class="select grow"
+              <${Select}
+                class="grow"
                 value=${form.workflow.name || ''}
-                onChange=${(e) => setForm({ ...form, workflow: { ...form.workflow, name: e.currentTarget.value } })}
-              >
-                <option value="">(none selected)</option>
-                ${workflows.map((w) => html`<option value=${w.name}>${w.name}${w.ok ? '' : '(missing placeholders)'}</option>`)}
-              </select>
+                options=${[{ value: '', label: '(none selected)' }, ...workflows.map((w) => ({ value: w.name, label: `${w.name}${w.ok ? '' : ' (missing placeholders)'}` }))]}
+                onChange=${(v) => setForm({ ...form, workflow: { ...form.workflow, name: v } })}
+              />
             </div>
             ${wf.missing?.length ? html`<div class="status bad">Missing placeholders: ${wf.missing.map((m) => `{{${m}}}`).join(', ')}</div>` : null}
             <div class="row wrap">
@@ -204,14 +203,12 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
           </header>
           <div class="body">
             <div class="row">
-              <select
-                class="select grow"
+              <${Select}
+                class="grow"
                 value=${form.edit?.name || ''}
-                onChange=${(e) => setForm({ ...form, edit: { ...(form.edit || {}), name: e.currentTarget.value } })}
-              >
-                <option value="">(no edit workflow)</option>
-                ${workflows.map((w) => html`<option value=${w.name}>${w.name}</option>`)}
-              </select>
+                options=${[{ value: '', label: '(no edit workflow)' }, ...workflows.map((w) => ({ value: w.name, label: w.name }))]}
+                onChange=${(v) => setForm({ ...form, edit: { ...(form.edit || {}), name: v } })}
+              />
             </div>
             ${wfEdit.missing?.length
               ? html`<div class="status bad">

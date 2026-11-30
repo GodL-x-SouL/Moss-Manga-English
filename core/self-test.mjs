@@ -89,10 +89,10 @@ test('The four panels\' bboxes exactly match the doc example', () => {
   assert.deepEqual(got, want);
 });
 
-test('The four text items\' bboxes exactly match the doc example', () => {
-  const got = compiled.doc.items.filter((i) => i.label === 'text').map((i) => JSON.stringify(i.bbox)).sort();
-  const want = DOC_BUBBLES.map((b) => JSON.stringify(b)).sort();
-  assert.deepEqual(got, want);
+test('Bubble items are editor-only and never enter the image prompt', () => {
+  assert.equal(compiled.doc.items.filter((i) => i.label === 'text').length, 0);
+  assert.ok(compiled.doc.items.every((i) => !i.text));
+  assert.ok(/NO text, NO lettering, NO speech bubbles/i.test(compiled.doc.summary.caption));
 });
 
 test('Output top-level fields match the template spec', () => {
@@ -111,7 +111,7 @@ test('width / height have been removed', () => {
 test('Output is single-line JSON and parses back unchanged', () => {
   assert.ok(!compiled.json.includes('\n'));
   const back = JSON.parse(compiled.json);
-  assert.equal(back.items.length, 8);
+  assert.equal(back.items.length, 4);
 });
 
 test('summary.caption is non-empty and contains the black-and-white color lock sentence', () => {
@@ -119,18 +119,18 @@ test('summary.caption is non-empty and contains the black-and-white color lock s
   assert.ok(/zero colour/i.test(compiled.doc.summary.caption));
 });
 
-test('Two narration styles: boxed and bare text are not mixed up', () => {
+test('Bubble text stays in the page JSON but never reaches the image model', () => {
   const page = createPage({ size: SIZE });
   page.items = [
     createPanelItem({ bbox: [8, 8, 760, 400] }),
     createBubbleItem({ kind: 'narration', text: 'boxed narration', bbox: [40, 40, 400, 120] }),
     createBubbleItem({ kind: 'narration-bare', text: 'bare narration', bbox: [40, 140, 400, 220] }),
   ];
-  const [boxed, bare] = compilePage(page).doc.items.filter((i) => i.label === 'text');
-  assert.ok(/rectangular box/i.test(boxed.caption), boxed.caption);
-  assert.ok(!/no box/i.test(boxed.caption), boxed.caption);
-  assert.ok(/no box|printed directly/i.test(bare.caption), bare.caption);
-  assert.ok(!/rectangular box/i.test(bare.caption), bare.caption);
+  const out = compilePage(page);
+  assert.equal(page.items.filter((it) => it.type === 'bubble').length, 2);
+  assert.equal(out.doc.items.filter((i) => i.label === 'text').length, 0);
+  assert.ok(!out.json.includes('boxed narration'));
+  assert.ok(!out.json.includes('bare narration'));
 });
 
 test('character type: panel text is written in full by the author, appearance appears only in the summary character list', () => {
@@ -315,11 +315,11 @@ test('Bubbles are no longer auto-positioned: no inside PANEL / nine-grid / tail 
       desc: 'in the TOP LEFT of PANEL ONE, SPOKEN BY CHARACTER ONE - SHION',
     }),
   ];
-  const item = compilePage(page).doc.items.find((i) => i.label === 'text');
-  assert.ok(!/inside PANEL|at the edge of PANEL/.test(item.caption), item.caption);
-  assert.ok(!/area of the page/.test(item.caption), item.caption);
-  assert.ok(!/tail pointing|NO tail because/.test(item.caption), item.caption);
-  assert.ok(item.caption.includes('CHARACTER ONE - SHION'), item.caption);
+  const out = compilePage(page);
+  assert.equal(out.doc.items.filter((i) => i.label === 'text').length, 0);
+  assert.ok(!out.json.includes('SPOKEN BY'));
+  assert.equal(page.items[1].text, 'dialogue');
+  assert.ok(page.items[1].desc.includes('SPOKEN BY'));
 });
 
 test('Character list is appended automatically; a handwritten summary overrides everything (even the character list)', () => {
@@ -365,19 +365,20 @@ test('An empty page is blocked', () => {
   assert.ok(warnings.some((w) => w.level === 'error'));
 });
 
-test('Compiled output can be decompiled back to the same coordinates', () => {
+test('Compiled output can be decompiled back to the same panel coordinates', () => {
   const page = decompile(compiled.json, SIZE);
   assert.equal(page.items.filter((it) => it.type === 'panel').length, 4);
-  assert.equal(page.items.filter((it) => it.type === 'bubble').length, 4);
+  assert.equal(page.items.filter((it) => it.type === 'bubble').length, 0);
   const again = compilePage(page);
   const got = again.doc.items.map((i) => JSON.stringify(i.bbox)).sort();
-  const want = [...DOC_PANELS, ...DOC_BUBBLES].map((b) => JSON.stringify(b)).sort();
+  const want = DOC_PANELS.map((b) => JSON.stringify(b)).sort();
   assert.deepEqual(got, want);
 });
 
-test('Decompile can recognize thought bubbles and bleed panels', () => {
+test('Decompiled page has no baked-in bubbles or text', () => {
   const page = decompile(compiled.json, SIZE);
-  assert.ok(page.items.some((it) => it.type === 'bubble' && it.kind === 'thought'));
+  assert.ok(!page.items.some((it) => it.type === 'bubble'));
+  assert.ok(page.items.every((it) => !it.text));
 });
 
 // ---------------------------------------------------------------- Placeholders

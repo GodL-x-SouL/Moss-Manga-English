@@ -60,11 +60,143 @@ function horizontalLines(text, bbox, fs) {
 
 
 
+/** Rounded rectangle with an optional small curved tail on its bottom edge. */
+function roundRectPath(x1, y1, x2, y2, tail) {
+  const r = Math.min(18, (y2 - y1) * 0.22);
+  const bottom = tail ? y2 - tail.h : y2;
+  const p = [`M ${x1 + r} ${y1}`, `H ${x2 - r}`, `Q ${x2} ${y1} ${x2} ${y1 + r}`, `V ${bottom - r}`, `Q ${x2} ${bottom} ${x2 - r} ${bottom}`];
+  if (tail) {
+    p.push(`H ${tail.right}`);
+    p.push(`Q ${tail.tip + 4} ${bottom + 2} ${tail.tip} ${tail.y}`);
+    p.push(`Q ${tail.left - 4} ${bottom + 2} ${tail.left} ${bottom}`);
+  }
+  p.push(`H ${x1 + r}`, `Q ${x1} ${bottom} ${x1} ${bottom - r}`, `V ${y1 + r}`, `Q ${x1} ${y1} ${x1 + r} ${y1}`, 'Z');
+  return p.join(' ');
+}
+
+/** Shaky, wavy outline for a trembling voice. */
+function wavyRectPoints(x1, y1, x2, y2, amp = 5) {
+  const pts = [];
+  const edges = [
+    [x1, y1, x2, y1],
+    [x2, y1, x2, y2],
+    [x2, y2, x1, y2],
+    [x1, y2, x1, y1],
+  ];
+  for (const [ax, ay, bx, by] of edges) {
+    const steps = 18;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const off = Math.sin(t * Math.PI * 8) * amp;
+      const nx = ay === by ? 0 : off;
+      const ny = ax === bx ? 0 : off;
+      pts.push(`${(ax + (bx - ax) * t + nx).toFixed(1)},${(ay + (by - ay) * t + ny).toFixed(1)}`);
+    }
+  }
+  return pts.join(' ');
+}
+
+/** Oval with a small curved tail near the bottom-left. */
+function ovalTailPath(x1, y1, x2, y2) {
+  const rx = (x2 - x1) / 2 - 4;
+  const tailH = Math.min(24, (y2 - y1) * 0.16);
+  const by = y2 - tailH;
+  const ry = (by - y1) / 2 - 4;
+  const cx = (x1 + x2) / 2;
+  const ey = (y1 + by) / 2;
+  const aL = Math.PI * 0.62;
+  const aR = Math.PI * 0.48;
+  const lx = cx + rx * Math.cos(aL);
+  const ly = ey + ry * Math.sin(aL);
+  const rx2 = cx + rx * Math.cos(aR);
+  const ry2 = ey + ry * Math.sin(aR);
+  const tip = x1 + (x2 - x1) * 0.22;
+  return `M ${rx2.toFixed(1)} ${ry2.toFixed(1)} L ${tip.toFixed(1)} ${y2} L ${lx.toFixed(1)} ${ly.toFixed(1)} A ${rx.toFixed(1)} ${ry.toFixed(1)} 0 1 1 ${rx2.toFixed(1)} ${ry2.toFixed(1)} Z`;
+}
+
+/** Ready-made overlay shapes: real white speech bubbles and title strips, drawn over the generated image. */
+function OverlayShape({ item, selected }) {
+  const [x1, y1, x2, y2] = item.bbox;
+  const w = Math.max(40, x2 - x1);
+  const h = Math.max(30, y2 - y1);
+  const cx = (x1 + x2) / 2;
+  const cls = selected ? 'bubble-shape sel' : 'bubble-shape';
+
+  if (item.type === 'title') {
+    return html`<rect class=${cls} x=${x1} y=${y1} width=${w} height=${h} />`;
+  }
+
+  const kind = item.kind || 'speech';
+  if (kind === 'narration') {
+    return html`<rect class=${cls} x=${x1} y=${y1} width=${w} height=${h} />`;
+  }
+  if (kind === 'narration-bare' || kind === 'sfx') return null;
+
+  const tailH = Math.min(24, h * 0.16);
+  const bodyBottom = y2 - tailH;
+  const tail = { h: tailH, y: y2, left: x1 + w * 0.22, right: x1 + w * 0.36, tip: x1 + w * 0.28 };
+
+  if (kind === 'shout') {
+    const cy = (y1 + bodyBottom) / 2;
+    const rrx = w / 2 - 4;
+    const rry = (bodyBottom - y1) / 2 - 4;
+    const points = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const r = i % 2 ? 0.88 : 1;
+      points.push(`${(cx + rrx * r * Math.cos(a)).toFixed(1)},${(cy + rry * r * Math.sin(a)).toFixed(1)}`);
+    }
+    return html`<polygon class=${cls} points=${points.join(' ')} />`;
+  }
+
+  if (kind === 'whisper' || kind === 'thought') {
+    const cy = (y1 + bodyBottom) / 2;
+    const rrx = w / 2 - 8;
+    const rry = (bodyBottom - y1) / 2 - 6;
+    return [
+      html`<ellipse class=${cls} cx=${cx} cy=${cy} rx=${rrx} ry=${rry} />`,
+      ...[0, 1, 2].map((i) => html`<circle class=${cls}
+        cx=${kind === 'thought' ? cx + rrx * 0.5 + i * 12 : cx - rrx * 0.4 + i * 12}
+        cy=${bodyBottom + 4 + i * 9}
+        r=${kind === 'thought' ? 8 - i * 2 : 4 - i} />`),
+    ];
+  }
+
+  if (kind === 'tremble') {
+    return html`<polygon class=${cls} points=${wavyRectPoints(x1, y1, x2, y2)} />`;
+  }
+
+  if (kind === 'heart') {
+    const cy = (y1 + y2) / 2;
+    const rrx = w / 2 - 8;
+    const rry = h / 2 - 8;
+    const heart = (hx, hy, hrx, hry) =>
+      `M ${hx} ${hy + hry * 0.75} C ${hx - hrx * 1.15} ${hy - hry * 0.1} ${hx - hrx * 0.55} ${hy - hry * 1.05} ${hx} ${hy - hry * 0.35} C ${hx + hrx * 0.55} ${hy - hry * 1.05} ${hx + hrx * 1.15} ${hy - hry * 0.1} ${hx} ${hy + hry * 0.75} Z`;
+    return [
+      html`<path class=${cls} d=${heart(cx, cy, rrx, rry)} />`,
+      html`<path class=${cls} d=${heart(x1 + w * 0.16, y2 - 14, 12, 10)} />`,
+      html`<path class=${cls} d=${heart(x1 + w * 0.3, y2 - 6, 8, 7)} />`,
+    ];
+  }
+
+  if (kind === 'speech-notail') {
+    return html`<path class=${cls} d=${roundRectPath(x1, y1, x2, y2, null)} />`;
+  }
+
+  if (kind === 'oval') {
+    return html`<path class=${cls} d=${ovalTailPath(x1, y1, x2, y2)} />`;
+  }
+
+  return html`<path class=${cls} d=${roundRectPath(x1, y1, x2, y2, tail)} />`;
+}
+
 function ItemBox({ item, page, index, selected, primary, fillAlpha, characters }) {
   const [x1, y1, x2, y2] = item.bbox;
   const w = Math.max(0, x2 - x1);
   const h = Math.max(0, y2 - y1);
   const isBubble = item.type === 'bubble';
+  const isTitle = item.type === 'title';
+  const isOverlay = isBubble || isTitle;
   const isNative = item.type === 'native';
   const character =
     item.type === 'character' ? (characters || []).find((c) => c.id === item.ref) : null;
@@ -79,15 +211,16 @@ function ItemBox({ item, page, index, selected, primary, fillAlpha, characters }
       ? `Character - ${character?.name || item.ref || 'None'}${variant ? ` · ${variant.name}` : ''}`
       : canvasLabel(item, index, { page, characters });
 
-  const fs = Math.max(17, Math.min(w / 13, h / 4.5, 30));
+  const fs = isOverlay
+    ? Math.max(12, Number(item.size) || Math.min(w / 9, h / 3.2, 42))
+    : Math.max(17, Math.min(w / 13, h / 4.5, 30));
   // The canvas shows the human-facing note first; the English prompt is for the model, not for people
   const look = [character?.look, variant?.look].filter(Boolean).join(', ');
-  const body =
-    item.note ||
-    (item.type === 'character'
-      ? item.desc || look || ''
-      : isBubble
-        ? item.text || item.desc
+  const body = isOverlay
+    ? item.text || ''
+    : item.note ||
+      (item.type === 'character'
+        ? item.desc || look || ''
         : isNative
           ? item.text || item.caption
           : item.desc || item.caption);
@@ -96,6 +229,24 @@ function ItemBox({ item, page, index, selected, primary, fillAlpha, characters }
   const vertical = false;
   const cols = vertical ? verticalColumns(body, item.bbox, fs) : [];
   const rows = !vertical ? horizontalLines(body, item.bbox, fs) : [];
+
+  const textNode = vertical
+    ? cols.map((col) => html`<text class="item-text" x=${col.x} y=${col.y} font-size=${fs} text-anchor="middle">
+        ${col.chars.map((ch, i) => html`<tspan x=${col.x} dy=${i === 0 ? 0 : fs * 1.1}>${ch}</tspan>`)}
+      </text>`)
+    : rows.map((row) => html`<text class="item-text" x=${row.x} y=${row.y} font-size=${fs} text-anchor="middle">${row.text}</text>`);
+
+  if (isOverlay) {
+    const halo = item.kind === 'narration-bare' || item.kind === 'sfx';
+    const align = item.align || 'center';
+    const anchor = align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle';
+    const tx = align === 'left' ? x1 + 12 : align === 'right' ? x2 - 12 : (x1 + x2) / 2;
+    const cls = `overlay-text font-${item.font || 'sans'}${isTitle ? ' title-text' : ''}${halo ? ' halo' : ''}`;
+    return html`<g>
+      <${OverlayShape} item=${item} selected=${selected} />
+      ${rows.map((row) => html`<text class=${cls} x=${tx} y=${row.y} font-size=${fs} text-anchor=${anchor}>${row.text}</text>`)}
+    </g>`;
+  }
 
   return html`<g>
     <rect
@@ -107,13 +258,8 @@ function ItemBox({ item, page, index, selected, primary, fillAlpha, characters }
       height=${h}
       rx=${0}
     />
-        <text class="item-tag" x=${x1 + 5} y=${y1 + 13}>${label}</text>
-    ${vertical
-      ? cols.map((col) => html`<text class="item-text" x=${col.x} y=${col.y} font-size=${fs} text-anchor="middle">
-          ${col.chars.map((ch, i) => html`<tspan x=${col.x} dy=${i === 0 ? 0 : fs * 1.1}>${ch}</tspan>`)}
-        </text>`)
-      : rows.map((row) => html`<text class="item-text" x=${row.x} y=${row.y} font-size=${fs} text-anchor="middle">${row.text}</text>`)}
-
+    <text class="item-tag" x=${x1 + 5} y=${y1 + 13}>${label}</text>
+    ${textNode}
   </g>`;
 }
 
@@ -328,7 +474,7 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
         <rect x="0" y="0" width=${W} height=${H} fill="#ffffff" />
         ${image ? html`<image href=${image} x="0" y="0" width=${W} height=${H} preserveAspectRatio="xMidYMid slice" opacity="1" />` : null}
 
-        ${showBoxes ? page.items.map((item, i) => html`<${ItemBox}
+        ${showBoxes ? page.items.filter((it) => it.type !== 'bubble' && it.type !== 'title').map((item, i) => html`<${ItemBox}
           key=${item.id}
           item=${item}
           page=${page}
@@ -338,6 +484,16 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
           fillAlpha=${fillAlpha}
           characters=${characters}
         />`) : null}
+        ${page.items.filter((it) => it.type === 'bubble' || it.type === 'title').map((item) => html`<${ItemBox}
+          key=${item.id}
+          item=${item}
+          page=${page}
+          index=${0}
+          selected=${selIds.includes(item.id)}
+          primary=${item.id === primaryId}
+          fillAlpha=${fillAlpha}
+          characters=${characters}
+        />`)}
 
         ${guides.map((g) =>
           g.x !== undefined

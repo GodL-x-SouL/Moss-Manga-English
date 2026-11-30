@@ -141,7 +141,7 @@ await test('config writes deep-merge without dropping other keys', async () => {
   const saved = await writeConfig(configDir, { defaults: { ckpt: 'x.safetensors' } });
   assert.equal(saved.defaults.ckpt, 'x.safetensors');
   // Generation params now all live in params; defaults only holds page-level defaults
-  assert.deepEqual(saved.defaults.canvas, [768, 1280]);
+  assert.deepEqual(saved.defaults.canvas, [1088, 1920]);
   assert.equal(typeof saved.params, 'object');
   assert.equal(typeof saved.comfy.url, 'string');
 });

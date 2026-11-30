@@ -155,6 +155,11 @@ export const BUBBLES = [
     {
         value: 'speech',
         label: 'Dialogue',
+        phrase: 'white rounded speech bubble, thin black outline',
+    },
+    {
+        value: 'oval',
+        label: 'Oval bubble',
         phrase: 'white oval speech bubble, thin black outline',
     },
     {
@@ -243,7 +248,7 @@ export const SNIPPETS = {
     bubbleRule:
         'Dialogue uses white speech bubbles with tails, thoughts use white cloud bubbles with no tail, and narration sits in a small plain white rectangular caption box. Every bubble and caption box stays INSIDE one panel and never crosses a panel border.',
     noLettering:
-        'This page contains NO lettering at all: no speech bubbles, no captions, no sound effects, no text of any kind.',
+        'This page contains NO text, NO lettering, NO speech bubbles, no caption boxes, no sound effects, and no titles. Only draw the panels and their visual contents. Dialogue and bubbles are added later in the editor.',
 };
 
 const fill = (template, vars = {}) =>
@@ -392,6 +397,33 @@ const BASE_FIELDS = [
     { key: 'palette', type: 'palette', label: 'palette', advanced: true },
 ];
 
+/** Shared text styling for editor-only overlays (speech bubbles and title strips). */
+const TEXT_STYLE_FIELDS = [
+    { key: 'size', type: 'number', label: 'Font size (px)' },
+    {
+        key: 'font',
+        type: 'enum',
+        label: 'Font',
+        options: [
+            { value: 'sans', label: 'Sans' },
+            { value: 'serif', label: 'Serif' },
+            { value: 'mono', label: 'Monospace' },
+        ],
+        default: 'sans',
+    },
+    {
+        key: 'align',
+        type: 'enum',
+        label: 'Text alignment',
+        options: [
+            { value: 'left', label: 'Left' },
+            { value: 'center', label: 'Centre' },
+            { value: 'right', label: 'Right' },
+        ],
+        default: 'center',
+    },
+];
+
 export const TYPES = [
     {
         key: 'panel',
@@ -537,7 +569,7 @@ export const TYPES = [
         key: 'bubble',
         label: 'Speech bubble',
         fields: [
-            { key: 'text', type: 'longtext', label: 'Text', required: true },
+            { key: 'text', type: 'longtext', label: 'Text (editor only - not drawn in the image)', required: true },
             {
                 key: 'kind',
                 type: 'enum',
@@ -551,17 +583,26 @@ export const TYPES = [
                 type: 'longtext',
                 label: 'Position and speaker (in PANEL TWO, SPOKEN BY CHARACTER ONE - SHION)',
             },
+            ...TEXT_STYLE_FIELDS,
             ...BASE_FIELDS,
         ],
-        compile({ item, page }) {
-            const parts = [bubblePhrase(item)];
-            if (item.desc) parts.push(String(item.desc));
-            parts.push(textLayoutOf(page, item));
-            return {
-                label: 'text',
-                caption: parts.filter(Boolean).join(', '),
-                ...(item.text ? { text: item.text } : {}),
-            };
+        // Bubble items are editor-only: the web UI draws them over the finished image.
+        // Returning null keeps them in the page JSON but sends nothing to the image model.
+        compile() {
+            return null;
+        },
+    },
+    {
+        // A ready-made white title strip overlay. Editor-only, like speech bubbles.
+        key: 'title',
+        label: 'Title strip',
+        fields: [
+            { key: 'text', type: 'longtext', label: 'Title text (editor only)', required: true },
+            ...TEXT_STYLE_FIELDS,
+            ...BASE_FIELDS,
+        ],
+        compile() {
+            return null;
         },
     },
     {

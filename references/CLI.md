@@ -109,7 +109,7 @@ Common keys:
 ## project
 
 ```bash
-manga project new --name "Convenience Store in the Rain" [--canvas 768x1280]
+manga project new --name "Convenience Store in the Rain" [--canvas 1088x1920]
 manga project list
 manga project show [--project slug]
 manga project delete [--project slug]

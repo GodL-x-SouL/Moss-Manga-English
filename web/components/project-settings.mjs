@@ -1,8 +1,9 @@
 // Project settings: defaults for new pages + project-level workflow params (blank = follow global).
 // The param list is also generated from workflow placeholders; no specific names are hard-coded.
 
-import { html, api, apiPut, useState, useEffect, toast } from '../lib.mjs';
+import { html, api, apiPut, useState, useEffect, toast, CANVAS_PRESETS, canvasPresetValue } from '../lib.mjs';
 import { pageField, optionsOf } from '../../config/manga.mjs';
+import Select from './select.mjs';
 
 const AUTO = ['prompt', 'width', 'height', 'seed', 'image'];
 
@@ -22,7 +23,7 @@ export default function ProjectSettings({ slug, open, onClose, onSaved, onOpenGl
           name: p.name,
           style: (p.defaults || {}).style || 'mono',
           vertical: (p.defaults || {}).vertical !== false,
-          canvas: p.canvas || [768, 1280],
+          canvas: p.canvas || [1088, 1920],
           params: { ...(p.params || {}) },
         });
         const name = cfg.workflow?.name;
@@ -79,9 +80,7 @@ export default function ProjectSettings({ slug, open, onClose, onSaved, onOpenGl
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="field">
             <label>Default art style</label>
-            <select class="select" value=${form.style} onChange=${(e) => setForm({ ...form, style: e.currentTarget.value })}>
-              ${STYLES.map((option) => html`<option value=${option.value}>${option.label}</option>`)}
-            </select>
+            <${Select} value=${form.style} options=${STYLES} onChange=${(v) => setForm({ ...form, style: v })} />
           </div>
         </div>
 
@@ -93,14 +92,25 @@ export default function ProjectSettings({ slug, open, onClose, onSaved, onOpenGl
           </div>
         </div>
 
+        <div class="field">
+          <label>Resolution preset</label>
+          <${Select}
+            value=${canvasPresetValue(form.canvas[0], form.canvas[1])}
+            options=${[...CANVAS_PRESETS, { value: 'custom', label: 'Custom size' }]}
+            onChange=${(v) => {
+              const p = CANVAS_PRESETS.find((x) => x.value === v);
+              if (p) setForm({ ...form, canvas: [p.width, p.height] });
+            }}
+          />
+        </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <div class="field">
             <label>Canvas width (multiple of 16)</label>
-            <input class="input" type="number" step="16" value=${form.canvas[0]} onInput=${(e) => setForm({ ...form, canvas: [Number(e.currentTarget.value) || 768, form.canvas[1]] })} />
+            <input class="input" type="number" step="16" value=${form.canvas[0]} onInput=${(e) => setForm({ ...form, canvas: [Number(e.currentTarget.value) || 1088, form.canvas[1]] })} />
           </div>
           <div class="field">
             <label>Canvas height (multiple of 16)</label>
-            <input class="input" type="number" step="16" value=${form.canvas[1]} onInput=${(e) => setForm({ ...form, canvas: [form.canvas[0], Number(e.currentTarget.value) || 1280] })} />
+            <input class="input" type="number" step="16" value=${form.canvas[1]} onInput=${(e) => setForm({ ...form, canvas: [form.canvas[0], Number(e.currentTarget.value) || 1920] })} />
           </div>
         </div>
         <span class="hint">Only affects pages created from now on; existing page sizes are unchanged.</span>

@@ -10,6 +10,19 @@ export { h, render, useState, useEffect, useRef, useCallback, useMemo };
 
 export const cls = (...parts) => parts.filter(Boolean).join(' ');
 
+/** Canvas presets shared by the New Project and Project Settings forms. */
+export const CANVAS_PRESETS = [
+    { value: '1088x1920', label: 'Full HD portrait - 1088x1920', width: 1088, height: 1920 },
+    { value: '1920x1088', label: 'Full HD landscape - 1920x1088', width: 1920, height: 1088 },
+    { value: '1152x1920', label: 'HD portrait - 1152x1920', width: 1152, height: 1920 },
+    { value: '1440x2560', label: 'QHD portrait - 1440x2560', width: 1440, height: 2560 },
+    { value: '1536x2560', label: 'High portrait - 1536x2560', width: 1536, height: 2560 },
+    { value: '768x1280', label: 'Standard portrait - 768x1280', width: 768, height: 1280 },
+];
+export function canvasPresetValue(width, height) {
+    return CANVAS_PRESETS.find((p) => p.width === Number(width) && p.height === Number(height))?.value || 'custom';
+}
+
 /** Unified API call: throws an error with the server message on non-2xx */
 export async function api(path, { method = 'GET', body, headers } = {}) {
   const res = await fetch(path, {

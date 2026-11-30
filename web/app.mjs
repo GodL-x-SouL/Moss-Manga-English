@@ -17,7 +17,7 @@ function Toasts() {
 }
 
 // Light / dark: only toggle <html data-theme>; all colors live in CSS variables
-const THEME_KEY = 'moss.theme';
+const THEME_KEY = 'moss.theme2';
 
 function readTheme() {
   try {
@@ -26,7 +26,7 @@ function readTheme() {
   } catch {
     /* If private mode blocks storage, use defaults */
   }
-  return 'light';
+  return 'dark';
 }
 
 function ThemeToggle() {

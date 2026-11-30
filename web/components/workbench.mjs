@@ -16,7 +16,7 @@ export function PromptPanel({ compiled, warnings }) {
       </div>
       <div class="prompt-box">${compiled?.json || '(compile failed)'}</div>
     </div>
-    <div class="col" style="gap:6px;min-width:0">
+    <div class="col" id="validation-panel" style="gap:6px;min-width:0;scroll-margin-top:12px">
       <span class="mono small muted">Validation</span>
       ${warnings.length
         ? html`<ul class="warn-list">
