@@ -1,109 +1,109 @@
-// 漫画方言：这个项目对「漫画」这件事的全部约定。
+// Manga dialect: every convention this project makes about "manga".
 //
-// 页面字段、item 类型、枚举词表、句子模板、summary 写法，全在这一个文件里。
-// 内核与网页直接 import 这个文件，用下面导出的数据和查询函数。
+// Page fields, item types, enum vocabularies, sentence templates, and summary writing all live in this one file.
+// The engine and the web app import this file directly and use the data and query functions exported below.
 
 const pick = (list, value) =>
     list.find((option) => option.value === value) || null;
 
-// ---------------------------------------------------------------- 词表
-// 每项都是 { value, label, phrase?, ... }：value 存进 JSON，label 是界面上显示的字，
-// phrase 是拼进提示词的那句英文。多出来的键由这一项自己解释，不用去别处找。
+// ---------------------------------------------------------------- Vocabulary
+// Every entry is { value, label, phrase?, ... }: value is stored in JSON, label is what shows in the UI,
+// phrase is the English sentence composed into the prompt. Extra keys are explained by the entry itself; no need to look elsewhere.
 
-/** 分格形状：bleed = 可以超出画布 */
+/** Panel shapes: bleed = may extend beyond the canvas */
 export const SHAPES = [
     {
         value: 'rect',
-        label: '矩形',
+        label: 'Rectangle',
         phrase: 'rectangular panel',
     },
     {
         value: 'slant-top',
-        label: '斜切上边',
+        label: 'Slanted top edge',
         phrase: 'panel with a slanted top edge',
     },
     {
         value: 'slant-side',
-        label: '斜切侧边',
+        label: 'Slanted side edge',
         phrase: 'panel with a slanted side edge',
     },
     {
         value: 'bleed-top',
-        label: '出血·上',
+        label: 'Bleed · Top',
         phrase: 'panel bleeding off the top edge, no border',
         bleed: true,
     },
     {
         value: 'bleed-bottom',
-        label: '出血·下',
+        label: 'Bleed · Bottom',
         phrase: 'panel bleeding off the bottom edge, no border',
         bleed: true,
     },
     {
         value: 'bleed-left',
-        label: '出血·左',
+        label: 'Bleed · Left',
         phrase: 'panel bleeding off the left edge, no border',
         bleed: true,
     },
     {
         value: 'bleed-right',
-        label: '出血·右',
+        label: 'Bleed · Right',
         phrase: 'panel bleeding off the right edge, no border',
         bleed: true,
     },
     {
         value: 'bleed-all',
-        label: '满版',
+        label: 'Full bleed',
         phrase: 'full-bleed panel, no border',
         bleed: true,
     },
     {
         value: 'circle',
-        label: '圆形',
+        label: 'Circle',
         phrase: 'circular panel',
     },
 ];
 
-/** 边框 */
+/** Borders */
 export const FRAMES = [
     {
         value: 'border',
-        label: '描边',
+        label: 'Outline',
         phrase: 'crisp black panel border',
     },
     {
         value: 'none',
-        label: '无边',
+        label: 'No border',
         phrase: 'no border',
     },
-    { value: 'thick', label: '粗边', phrase: 'heavy black panel border' },
+    { value: 'thick', label: 'Thick border', phrase: 'heavy black panel border' },
 ];
 
-/** 机位 / 景别 */
+/** Camera / shot size */
 export const CAMERAS = [
-    { value: 'eye', label: '平视', phrase: 'eye-level shot' },
-    { value: 'high', label: '俯视', phrase: 'high-angle shot looking down' },
-    { value: 'low', label: '仰视', phrase: 'low-angle shot looking up' },
-    { value: 'wide', label: '全景', phrase: 'wide establishing shot' },
-    { value: 'medium', label: '中景', phrase: 'medium shot' },
-    { value: 'close', label: '特写', phrase: 'close-up' },
-    { value: 'xclose', label: '大特写', phrase: 'extreme close-up' },
-    { value: 'ots', label: '过肩', phrase: 'over-the-shoulder shot' },
+    { value: 'eye', label: 'Eye level', phrase: 'eye-level shot' },
+    { value: 'high', label: 'High angle', phrase: 'high-angle shot looking down' },
+    { value: 'low', label: 'Low angle', phrase: 'low-angle shot looking up' },
+    { value: 'wide', label: 'Wide shot', phrase: 'wide establishing shot' },
+    { value: 'medium', label: 'Medium shot', phrase: 'medium shot' },
+    { value: 'close', label: 'Close-up', phrase: 'close-up' },
+    { value: 'xclose', label: 'Extreme close-up', phrase: 'extreme close-up' },
+    { value: 'ots', label: 'Over the shoulder', phrase: 'over-the-shoulder shot' },
     {
         value: 'dutch',
-        label: '荷兰角',
+        label: 'Dutch angle',
         phrase: 'dutch angle with a tilted horizon',
     },
 ];
 
 /**
- * 画风：整页总基调。
- * phrase 进 summary 开头（只写一次，靠语序影响后面所有 item），meta 进 summary.meta。
+ * Art style: the overall tone of the whole page.
+ * phrase goes at the start of the summary (written only once; its word order influences every item that follows), meta goes into summary.meta.
  */
 export const STYLES = [
     {
         value: 'mono',
-        label: '黑白网点',
+        label: 'Black & white screentone',
         meta: [
             'comic',
             'multi_panel',
@@ -115,7 +115,7 @@ export const STYLES = [
     },
     {
         value: 'color',
-        label: '彩色',
+        label: 'Color',
         meta: [
             'comic',
             'multi_panel',
@@ -127,13 +127,13 @@ export const STYLES = [
     },
     {
         value: 'sketch',
-        label: '线稿',
+        label: 'Line art',
         meta: ['comic', 'multi_panel', 'digital_painting', 'monochrome'],
         phrase: 'High-taste, vertical 2D manga lineart, black ink lines only on white paper, no tone, no colour.',
     },
     {
         value: 'real',
-        label: '真实',
+        label: 'Photorealistic',
         meta: ['photorealistic', 'real human', 'live action', 'cinematic', 'multi_panel'],
         phrase:
             'PHOTOREALISTIC LIVE-ACTION MANGA PAGE. Photographed on a real set with real human actors: natural skin with visible pores and fine hairs, real fabric, real props, practical lighting with soft shadows, shallow depth of field, subtle photographic grain, true-to-life anatomy and hands. Every image inside the panels is a photograph, composited into the manga page layout.',
@@ -148,79 +148,80 @@ export const STYLES = [
 ];
 
 /**
- * 文字载体。尾巴方向不再由字段指定：气泡形态只由 kind 决定，
- * 位置和说话人写进 desc（例：in the TOP LEFT of PANEL ONE, SPOKEN BY CHARACTER ONE - SHION）。
+ * Text carriers. Tail direction is no longer specified by a field: a bubble's form is determined only by kind,
+ * while position and speaker are written into desc (e.g.: in the TOP LEFT of PANEL ONE, SPOKEN BY CHARACTER ONE - SHION).
  */
 export const BUBBLES = [
     {
         value: 'speech',
-        label: '对话',
+        label: 'Dialogue',
         phrase: 'white oval speech bubble, thin black outline',
     },
     {
         value: 'speech-notail',
-        label: '对话·无指向',
-        // 说话人不在画面里、或不想让尾巴指人时用：无尾巴、无指向
+        label: 'Dialogue · No tail',
+        // Use when the speaker is off-frame, or when you don't want the tail pointing at anyone: no tail, no point
         phrase: 'white oval speech bubble, thin black outline, no tail, no point, round bubbles',
     },
     {
         value: 'shout',
-        label: '喊叫',
+        label: 'Shout',
         phrase: 'jagged spiky speech bubble',
     },
     {
         value: 'whisper',
-        label: '小声',
+        label: 'Whisper',
         phrase: 'small round white speech bubble, tail of tiny circles',
     },
     {
         value: 'tremble',
-        label: '颤抖',
+        label: 'Trembling',
         phrase: 'white speech bubble with a shaky wavy outline',
     },
     {
         value: 'thought',
-        label: '内心',
+        label: 'Thought',
         phrase: 'white cloud-shaped thought bubble, scalloped edge',
     },
     {
         value: 'heart',
-        label: '心之声',
+        label: 'Heart',
         phrase: 'speech bubble with a dashed outline',
     },
     {
         value: 'narration',
-        label: '旁白·白框',
-        // 压在细节多的画面上也能读清，日漫常见的白底小方框
+        label: 'Narration · Boxed',
+        // Stays readable even over busy artwork; a common small white box in Japanese manga
         phrase: 'narration in a plain white rectangular box with a thin black border',
     },
     {
         value: 'narration-bare',
-        label: '旁白·裸字',
-        // 无框：字直接压在画面上，靠白色描边浮起来
+        label: 'Narration · Bare text',
+        // No box: text sits directly on the artwork, floating thanks to a thin white outline
         phrase: 'narration printed directly on the artwork, no box, thin white outline',
     },
     {
         value: 'sfx',
-        label: '拟声词',
+        label: 'Sound effect',
         phrase: 'hand-lettered sound effect, bold brush strokes, no bubble',
     },
 ];
 
-/** 原生 item 的 MOSS label，格式固定三种 */
+/** MOSS labels for native items, fixed to these three formats */
 export const MOSS_LABELS = [
     { value: 'object', label: 'object' },
     { value: 'character', label: 'character' },
     { value: 'text', label: 'text' },
 ];
 
-// ---------------------------------------------------------------- 角色
-// 角色格只认「这是谁」（ref）、可选「哪个变种」（variant）和「这一格画什么」（desc，作者写全）。
-// 外貌存在项目的角色表里，只用来拼 summary 末尾的角色表；
-// 「基础外貌 + 变种外貌」的合并在 core 里做完再送进来，这里只读合并后的 look。
-// 这个文件不知道项目/存档长什么样，通过 resolveCharacter 回调取。
+// ---------------------------------------------------------------- Characters
+// A character panel only recognizes "who this is" (ref), an optional "which variant" (variant),
+// and "what to draw in this panel" (desc, written in full by the author).
+// Appearance lives in the project's character list and is only used to compose the character list at the end of the summary;
+// the merge of "base appearance + variant appearance" is done in the engine before being passed in, so here we only read the merged look.
+// This file does not know what a project/archive looks like; it gets data through the resolveCharacter callback.
 
-/** summary 角色表里的一行：名字 + 外貌（基础 + 变种，由 core 合并好再给过来） */
+/** One row in the summary character list: name + appearance (base + variant, merged by the engine before being passed in) */
 function castLine(item, resolveCharacter) {
     const char = resolveCharacter
         ? resolveCharacter(item.ref, item.variant)
@@ -231,8 +232,8 @@ function castLine(item, resolveCharacter) {
     };
 }
 
-// ---------------------------------------------------------------- 句子模板
-// 编译器里所有会进提示词的固定句式；{xxx} 是占位符。
+// ---------------------------------------------------------------- Sentence templates
+// All fixed sentences in the compiler that go into the prompt; {xxx} are placeholders.
 
 export const SNIPPETS = {
     panelCount: 'The page is divided into {n} {panels}. {order}',
@@ -250,35 +251,35 @@ const fill = (template, vars = {}) =>
         vars[key] !== undefined ? String(vars[key]) : match,
     );
 
-// ---------------------------------------------------------------- 修图
-// 编辑模型（图生图）只接「不改大布局的小修」：作者/AI 只写改哪里，
-// 这句包装负责把「其余别动」说死。空请求返回空串，由调用方报错。
+// ---------------------------------------------------------------- Editing
+// The edit model (image-to-image) only accepts "small fixes that don't change the overall layout": the author/AI only writes what to change,
+// and this wrapper makes "leave everything else untouched" explicit. An empty request returns an empty string; the caller raises the error.
 //
-// 画面上涂鸦/框选之后，标记本身会画进参考图，mark 句式负责说明「只改标出来的地方」；
-// tools / swatches 是弹窗工具栏用的词表，跟句子一起放在这里，改文件即生效。
+// After scribbling/boxing on the image, the marks themselves get drawn into the reference image, and the mark sentence explains "only change the marked areas";
+// tools / swatches are the vocabulary for the editing popup toolbar and live here alongside the sentences — editing this file takes effect immediately.
 
 export const EDIT = {
     wrapper:
-        '在这张漫画里{request}。没提到的部分保持原样：格子排列、气泡位置和形状、气泡里的文字一个字都不改，画风不变。',
-    marked: '在这张漫画里，只改图中{marks}标出来的地方：{request}。这些标记只是给你指位置，不要把标记画进画面。标出的区域以外一律保持原样：格子排列、气泡位置和形状、气泡里的文字一个字都不改，画风不变。',
-    /** 涂鸦工具：value 进数据，label 是界面按钮，name 是拼进提示词的说法 */
+        'In this manga, {request}. Leave everything else untouched: the panel layout, the position and shape of every speech bubble, and every word of text inside the bubbles — do not change a single character. Keep the art style unchanged.',
+    marked: 'In this manga, only change the areas marked {marks} in the image: {request}. The marks are only there to point out locations — do not draw the marks into the artwork. Everything outside the marked areas stays exactly as it is: the panel layout, the position and shape of every speech bubble, and every word of text inside the bubbles — do not change a single character. Keep the art style unchanged.',
+    /** Scribble tools: value goes into data, label is the UI button, name is how it's phrased in the prompt */
     tools: [
-        { value: 'rect', label: '方框', name: '方框' },
-        { value: 'ellipse', label: '圆圈', name: '圆圈' },
-        { value: 'brush', label: '画笔', name: '涂鸦' },
+        { value: 'rect', label: 'Rectangle', name: 'rectangle' },
+        { value: 'ellipse', label: 'Ellipse', name: 'ellipse' },
+        { value: 'brush', label: 'Brush', name: 'scribble' },
     ],
-    /** 预设颜色：value 进数据，hex 是画上去的颜色，label 是拼进提示词的说法 */
+    /** Preset colors: value goes into data, hex is the drawn color, label is how it's phrased in the prompt */
     swatches: [
-        { value: 'red', label: '红', hex: '#e11d48' },
-        { value: 'orange', label: '橙', hex: '#ea580c' },
-        { value: 'green', label: '绿', hex: '#16a34a' },
-        { value: 'blue', label: '蓝', hex: '#2563eb' },
-        { value: 'purple', label: '紫', hex: '#7c3aed' },
-        { value: 'black', label: '黑', hex: '#111827' },
+        { value: 'red', label: 'red', hex: '#e11d48' },
+        { value: 'orange', label: 'orange', hex: '#ea580c' },
+        { value: 'green', label: 'green', hex: '#16a34a' },
+        { value: 'blue', label: 'blue', hex: '#2563eb' },
+        { value: 'purple', label: 'purple', hex: '#7c3aed' },
+        { value: 'black', label: 'black', hex: '#111827' },
     ],
 };
 
-/** 标记 → 「红色方框和蓝色涂鸦」 */
+/** Marks → "red rectangle and blue scribble" */
 export function describeMarks(marks) {
     const list = Array.isArray(marks) ? marks : [];
     const seen = new Set();
@@ -288,34 +289,34 @@ export function describeMarks(marks) {
         const swatch = EDIT.swatches.find((item) => item.value === mark?.color);
         if (!tool) continue;
         const phrase = swatch
-            ? `${swatch.label}色${tool.name}`
-            : `彩色${tool.name}`;
+            ? `${swatch.label} ${tool.name}`
+            : `colored ${tool.name}`;
         if (seen.has(phrase)) continue;
         seen.add(phrase);
         parts.push(phrase);
     }
     if (!parts.length) return '';
-    return parts.join('和');
+    return parts.join(' and ');
 }
 
 export function buildEditPrompt({ request, marks } = {}) {
     const text = String(request || '')
         .trim()
-        .replace(/[。.]+$/, '');
+        .replace(/[.]+$/, '');
     if (!text) return '';
     const label = describeMarks(marks);
     if (label) return fill(EDIT.marked, { request: text, marks: label });
     return fill(EDIT.wrapper, { request: text });
 }
 
-// ---------------------------------------------------------------- 辅助
+// ---------------------------------------------------------------- Helpers
 
-/** 面板格：只用来数格数，不参与编号 */
+/** Panel items: only used to count panels, not involved in numbering */
 function panelsOf(page) {
     return (page.items || []).filter((item) => PANEL_KEYS.has(item.type));
 }
 
-/** 竖排 / 横排描述 */
+/** Vertical / horizontal description */
 function textLayoutOf(page, item) {
     const vertical =
         typeof item.vertical === 'boolean'
@@ -326,65 +327,65 @@ function textLayoutOf(page, item) {
         : 'horizontal lettering';
 }
 
-/** 一条文字的形态描述：只有形态，位置、说话人、留边都写在 desc 里 */
+/** The form description of one text item: only the form; position, speaker, and padding are written in desc */
 function bubblePhrase(bubble) {
     return (pick(BUBBLES, bubble.kind) || pick(BUBBLES, 'speech')).phrase;
 }
 
 const styleOf = (page) => pick(STYLES, page.style) || pick(STYLES, 'mono');
 
-// ---------------------------------------------------------------- 页面字段
+// ---------------------------------------------------------------- Page fields
 
 export const PAGE = [
-    // scene 是整页的自由文本，会拼进 summary；
-    // note 只给人看，不进提示词——和 item 上的 note 一个意思。
+    // scene is free text for the whole page and gets composed into the summary;
+    // note is human-readable only and does not go into the prompt — same meaning as note on an item.
     {
         key: 'style',
         type: 'enum',
-        label: '画风',
+        label: 'Art style',
         options: STYLES,
         default: 'mono',
     },
-    { key: 'vertical', type: 'bool', label: '全局竖排', default: true },
-    { key: 'scene', type: 'longtext', label: '场景' },
+    { key: 'vertical', type: 'bool', label: 'Global vertical text', default: true },
+    { key: 'scene', type: 'longtext', label: 'Scene' },
     {
         key: 'note',
         type: 'longtext',
-        label: '备注（中文，整页写给人看的说明；不进提示词）',
+        label: 'Note (human-readable description for the whole page; not included in the prompt)',
     },
     {
         key: 'summaryMeta',
         type: 'tags',
-        label: 'summary.meta（留空 = 用画风自带的）',
+        label: 'summary.meta (leave empty to use the art style defaults)',
         advanced: true,
     },
     {
         key: 'summaryCaption',
         type: 'longtext',
-        label: 'summary.caption（填了就整段替换，包括角色表；留空才自动拼）',
+        label: 'summary.caption (when set, replaces the entire caption, including the character list; empty means auto-compose)',
         advanced: true,
     },
 ];
 
-// ---------------------------------------------------------------- item 类型
+// ---------------------------------------------------------------- Item types
 
 /**
- * 所有格子共用的字段（native 是基础格子，其他类型都继承这一组）。
- *   note     备注，中文，只给人看，不进提示词
- *   caption  整段覆盖：填了就用它当产物 caption，自动拼的那套全部让位
- *   tags / palette  原样透传
- * 后三个标了 advanced：右栏默认收在「高级选项」里，不占版面。
+ * Fields shared by all items (native is the base item; other types inherit this set).
+ *   note     human-readable note, not included in the prompt
+ *   caption  full override: when set, it is used as the output caption and all auto-composed fields give way
+ *   tags / palette  passed through as-is
+ * The last three are marked advanced: the right column collapses them under "Advanced options" by default so they don't take up space.
  */
 const BASE_FIELDS = [
     {
         key: 'note',
         type: 'longtext',
-        label: '备注（中文，说明这一格是干什么的；不进提示词）',
+        label: 'Note (human-readable, describes what this panel does; not included in the prompt)',
     },
     {
         key: 'caption',
         type: 'longtext',
-        label: 'caption（添加后会覆盖所有的普通选项！）',
+        label: 'caption (setting this overrides ALL normal options!)',
         advanced: true,
     },
     { key: 'tags', type: 'tags', label: 'tags', advanced: true },
@@ -394,19 +395,19 @@ const BASE_FIELDS = [
 export const TYPES = [
     {
         key: 'panel',
-        label: '面板',
+        label: 'Panel',
         role: 'panel',
         fields: [
             {
                 key: 'desc',
                 type: 'longtext',
-                label: '画面描述（开头自己写 PANEL 编号和位置）',
+                label: 'Scene description (write the PANEL number and position yourself at the start)',
                 required: true,
             },
             {
                 key: 'camera',
                 type: 'enum',
-                label: '机位',
+                label: 'Camera / shot',
                 options: CAMERAS,
                 default: 'medium',
                 canvas: true,
@@ -414,7 +415,7 @@ export const TYPES = [
             {
                 key: 'shape',
                 type: 'enum',
-                label: '形状',
+                label: 'Shape',
                 options: SHAPES,
                 default: 'rect',
                 canvas: true,
@@ -422,7 +423,7 @@ export const TYPES = [
             {
                 key: 'frame',
                 type: 'enum',
-                label: '边框',
+                label: 'Border',
                 options: FRAMES,
                 default: 'border',
             },
@@ -445,12 +446,12 @@ export const TYPES = [
     },
     {
         key: 'character',
-        label: '角色',
+        label: 'Character',
         fields: [
             {
                 key: 'ref',
                 type: 'enum',
-                label: '角色',
+                label: 'Character',
                 required: true,
                 canvas: true,
                 options: ({ characters }) =>
@@ -463,12 +464,12 @@ export const TYPES = [
                 hint: ({ characters }) =>
                     (characters || []).length
                         ? ''
-                        : '项目还没有角色，点顶栏「角色表」添加。',
+                        : 'This project has no characters yet. Click "Characters" in the top bar to add one.',
             },
             {
                 key: 'variant',
                 type: 'enum',
-                label: '变种（服装 / 裸体 / 年龄阶段，选项来自角色表）',
+                label: 'Variant (outfit / nudity / age stage; options come from the character list)',
                 canvas: true,
                 options: ({ item, characters }) => {
                     const owner = (characters || []).find(
@@ -482,44 +483,44 @@ export const TYPES = [
                     }));
                 },
                 hint: ({ item, characters }) => {
-                    if (!item?.ref) return '先选角色，再选变种。';
+                    if (!item?.ref) return 'Choose a character first, then a variant.';
                     const owner = (characters || []).find(
                         (char) => char.id === item.ref,
                     );
                     if (!owner) return '';
                     return (owner.variants || []).length
                         ? ''
-                        : `「${owner.name}」还没有变种，点顶栏「角色表」添加。`;
+                        : `"${owner.name}" has no variants yet. Click "Characters" in the top bar to add one.`;
                 },
             },
             {
                 key: 'desc',
                 type: 'longtext',
-                label: '这一格的画面（自己写全：编号 + 名字 + 位置 + 姿势）',
+                label: "This panel's scene (write it all out: number + name + position + pose)",
                 required: true,
             },
             {
                 key: 'castAt',
                 type: 'enum',
-                label: '角色信息位置',
+                label: 'Character info placement',
                 options: [
                     { value: 'summary', label: 'Summary' },
-                    { value: 'item', label: '当前 Item' },
-                    { value: 'both', label: '两者都加' },
+                    { value: 'item', label: 'Current Item' },
+                    { value: 'both', label: 'Both' },
                 ],
                 default: 'summary',
-                hint: 'Summary：外貌写进本页角色表，几格共用一份。当前 Item：外貌直接拼进这一格的描述，不占角色表。两者都加：两边都写一份。',
+                hint: 'Summary: appearance goes into this page\'s character list and is shared across panels. Current Item: appearance is appended directly to this panel\'s description and does not use the character list. Both: add it in both places.',
             },
             ...BASE_FIELDS,
         ],
         compile({ item, page, resolveCharacter }) {
-            // 这一格的文案由作者写全（外貌在角色表里，summary 会自动带上）；没写就不出图
+            // The panel text is written in full by the author (appearance lives in the character list and summary adds it automatically); no text means no output
             const body = String(item.desc || '')
                 .trim()
-                .replace(/[.。]+$/, '');
+                .replace(/[.]+$/, '');
             if (!item.ref || !body) return null;
-            // castAt = item / both：把角色外貌直接拼进这一格的 caption，
-            // 让这一格自带人物信息（desc 只管位置和姿势）
+            // castAt = item / both: append the character's appearance directly to this panel's caption,
+            // so the panel carries its own character info (desc only handles position and pose)
             const inline =
                 (item.castAt === 'item' || item.castAt === 'both') && resolveCharacter
                     ? String(
@@ -534,13 +535,13 @@ export const TYPES = [
     },
     {
         key: 'bubble',
-        label: '气泡',
+        label: 'Speech bubble',
         fields: [
-            { key: 'text', type: 'longtext', label: '文字', required: true },
+            { key: 'text', type: 'longtext', label: 'Text', required: true },
             {
                 key: 'kind',
                 type: 'enum',
-                label: '类型',
+                label: 'Type',
                 options: BUBBLES,
                 default: 'speech',
                 canvas: true,
@@ -548,7 +549,7 @@ export const TYPES = [
             {
                 key: 'desc',
                 type: 'longtext',
-                label: '位置与说话人（in PANEL TWO, SPOKEN BY CHARACTER ONE - SHION）',
+                label: 'Position and speaker (in PANEL TWO, SPOKEN BY CHARACTER ONE - SHION)',
             },
             ...BASE_FIELDS,
         ],
@@ -565,7 +566,7 @@ export const TYPES = [
     },
     {
         key: 'native',
-        label: '原生',
+        label: 'Native',
         fields: [
             {
                 key: 'label',
@@ -578,7 +579,7 @@ export const TYPES = [
             {
                 key: 'text',
                 type: 'longtext',
-                label: 'text（label=text 时必填）',
+                label: 'text (required when label=text)',
             },
             ...BASE_FIELDS,
         ],
@@ -592,9 +593,9 @@ export const TYPES = [
     },
 ];
 
-// ---------------------------------------------------------------- 整页 summary
+// ---------------------------------------------------------------- Whole-page summary
 
-/** 算作面板格数的类型：按 role 标记，不认具体 key */
+/** Types that count as panels: marked by role, not by a specific key */
 const PANEL_KEYS = new Set(
     TYPES.filter((type) => type.role === 'panel').map((type) => type.key),
 );
@@ -629,13 +630,13 @@ export function buildSummary({ page, items, resolveCharacter }) {
 
     if (page.scene) parts.push(page.scene);
 
-    // 角色表：本页出现的角色，外貌只在这里写一次（手写 summary 时不追加）
-    // 去重键带变种：同一个人同页用两个变种（18 岁 + 15 岁）时要占两行，名字也不同
+    // Character list: characters appearing on this page; appearance is written only here (not appended when the summary is handwritten)
+    // The dedupe key includes the variant: when the same person uses two variants on one page (18 and 15 years old), they take two rows with different names
     const cast = [];
     const seen = new Set();
     for (const item of page.items || []) {
         if (item.type !== 'character' || !item.ref) continue;
-        // castAt = item：外貌只拼在这一格里，不占本页角色表的一行（both 两边都要）
+        // castAt = item: appearance is only composed into this panel, not a row in the page character list (both needs it in both places)
         if (item.castAt === 'item') continue;
         const key = `${item.ref}|${item.variant || ''}`;
         if (seen.has(key)) continue;
@@ -666,8 +667,8 @@ export function buildSummary({ page, items, resolveCharacter }) {
     };
 }
 
-// ---------------------------------------------------------------- 查询
-// 消费方（core / web）直接 import 这些函数和上面的数据，不再经过管理器。
+// ---------------------------------------------------------------- Queries
+// Consumers (engine / web) import these functions and the data above directly; there is no manager in between.
 
 export function pageField(key) {
     return PAGE.find((field) => field.key === key) || null;
@@ -686,10 +687,10 @@ export function fieldOf(typeKey, fieldKey) {
 }
 
 /**
- * 一个枚举字段的可选项。
- * `options` 既可以是数组，也可以是函数 `(ctx) => 选项数组`——
- * ctx = { item, page, characters, ... }，由调用方（网页 / 画布）传进来。
- * 角色、变种这类「选项来自项目数据」的字段就靠这个动态拼，不用为它们单开字段类型。
+ * The selectable options of an enum field.
+ * `options` can be either an array or a function `(ctx) => array of options` —
+ * ctx = { item, page, characters, ... }, passed in by the caller (web / canvas).
+ * Fields whose "options come from project data", such as characters and variants, are composed dynamically this way, so no separate field type is needed.
  */
 export function optionsOf(field, ctx) {
     const raw = field?.options;
@@ -697,14 +698,14 @@ export function optionsOf(field, ctx) {
     return Array.isArray(raw) ? raw : [];
 }
 
-/** 字段下面那行灰色提示（字符串或 (ctx) => 字符串，返回空串就不显示） */
+/** The grey hint line below a field (a string or (ctx) => string; an empty string means don't show it) */
 export function fieldHint(field, ctx) {
     const raw = field?.hint;
     if (!raw) return '';
     return String((typeof raw === 'function' ? raw(ctx || {}) : raw) || '');
 }
 
-/** 某个枚举字段的某个值对应的整项（含 label / phrase 等） */
+/** The whole option entry (including label / phrase, etc.) for a value of an enum field */
 export function optionOf(field, value, ctx) {
     if (!field) return null;
     return (
@@ -716,12 +717,12 @@ export function optionLabel(field, value, ctx) {
     return optionOf(field, value, ctx)?.label ?? value;
 }
 
-/** 类型上的某个枚举字段取值 → 选项 */
+/** An enum field value on a type → option */
 export function typeOption(typeKey, fieldKey, value, ctx) {
     return optionOf(fieldOf(typeKey, fieldKey), value, ctx);
 }
 
-/** 画布左上角标签：只有 canvas: true 的字段才出现 */
+/** Label in the top-left of the canvas: only fields with canvas: true appear */
 export function canvasLabel(item, index = 0, ctx = {}) {
     const type = itemType(item.type);
     if (!type) return item.type || '';

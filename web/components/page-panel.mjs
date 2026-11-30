@@ -1,7 +1,7 @@
-// 右栏：页面属性。字段来自 config/manga.mjs 的 PAGE，加字段不用改这里。
-// 「本页角色」勾选直接增删 character 项——一页有谁是单一真相，不再存第二套列表。
-// 标了 advanced 的字段（summary.meta / summary.caption）收在「高级选项」里。
-// 控件和格子表单共用 item-form 的 Field：tags / palette 这类才不会被当成文本框。
+// Right panel: page properties. Fields come from PAGE in config/manga.mjs; adding a field needs no change here.
+// "Characters on this page" checks add/remove character items directly -- one source of truth, no second list.
+// Fields marked advanced (summary.meta / summary.caption) live under "Advanced".
+// Controls share item-form's Field with the item form, so tags / palette are not rendered as text boxes.
 
 import { html, toast } from '../lib.mjs';
 import { PAGE, itemType } from '../../config/manga.mjs';
@@ -26,7 +26,7 @@ export default function PagePanel({ page, mutate, setSelection, characters = [] 
       if (on) {
         const n = items.filter((it) => it.type === 'character').length;
         const bbox = [40 + (n % 4) * 36, 900 + (n % 3) * 28, 300 + (n % 4) * 36, 1240 + (n % 3) * 28];
-        // 勾出来就带上第一个变种，免得画出一个只有基础外貌的空壳
+        // Checking one also picks its first variant, so you don't render a bare base-appearance shell
         const owner = characters.find((char) => char.id === id);
         const first = Array.isArray(owner?.variants) ? owner.variants[0]?.id : '';
         return { ...cur, items: [...items, createItem('character', { ref: id, variant: first || '', bbox })] };
@@ -36,10 +36,10 @@ export default function PagePanel({ page, mutate, setSelection, characters = [] 
         items: items.filter((it) => !(it.type === 'character' && it.ref === id)),
       };
     });
-    // 一页摆了好几处时，取消勾选会把它们一起撤掉——说清楚删了几个
+    // If a character appears several times on a page, unchecking removes all -- say how many were removed
     if (!on && before > 1) {
       const name = characters.find((char) => char.id === id)?.name || id;
-      toast(`「${name}」在本页的 ${before} 处都撤掉了，Ctrl+Z 可撤回`);
+      toast(`Removed ${name} from ${before} place(s) on this page; Ctrl+Z to undo`);
     }
   }
 
@@ -53,7 +53,7 @@ export default function PagePanel({ page, mutate, setSelection, characters = [] 
       : null}
 
     <div class="divider"></div>
-    <span class="label">本页角色</span>
+    <span class="label">Characters on this page</span>
     ${characters.length
       ? html`<div class="col" style="gap:3px">
           ${characters.map((char) => {
@@ -69,19 +69,19 @@ export default function PagePanel({ page, mutate, setSelection, characters = [] 
             </label>`;
           })}
         </div>`
-      : html`<span class="hint">项目还没有角色，点顶栏「角色表」添加。</span>`}
+      : html`<span class="hint">No characters yet -- add them via "Characters" in the top bar.</span>`}
 
     <div class="divider"></div>
-    <span class="label">本页内容（点选编辑）</span>
+    <span class="label">Content on this page (click to edit)</span>
     <div class="col" style="gap:3px">
       ${page.items.length
         ? page.items.map(
             (it, i) => html`<div class="rowitem" onClick=${() => setSelection({ kind: it.type, id: it.id })}>
               <span class="mono small">${itemType(it.type)?.label || it.type}${it.type === 'panel' ? i + 1 : ''}</span>
-              <span class="grow ellipsis">${(it.text || it.caption || it.ref || '（空）').slice(0, 40)}</span>
+              <span class="grow ellipsis">${(it.text || it.caption || it.ref || '(empty)').slice(0, 40)}</span>
             </div>`
           )
-        : html`<span class="hint">还没有内容，用画布右下角的按钮加一个。</span>`}
+        : html`<span class="hint">No content yet -- use the button at the bottom right of the canvas to add one.</span>`}
     </div>
   </div>`;
 }

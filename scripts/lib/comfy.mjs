@@ -1,6 +1,6 @@
-// ComfyUI 客户端：只依赖 HTTP + 内置 WebSocket，不引任何包。
+// ComfyUI client: only depends on HTTP + built-in WebSocket, no external packages.
 //
-// 用到的端点：/system_stats /object_info /prompt /history /view /interrupt /queue
+// Endpoints used: /system_stats /object_info /prompt /history /view /interrupt /queue
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,7 +42,7 @@ export class ComfyClient {
       });
       if (!res.ok) {
         const detail = await res.text().catch(() => '');
-        throw new ComfyError(`ComfyUI ${path} 返回 ${res.status}${detail ? `：${detail.slice(0, 300)}` : ''}`, {
+        throw new ComfyError(`ComfyUI ${path} returned ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ''}`, {
           status: res.status,
           details: detail,
         });
@@ -51,8 +51,8 @@ export class ComfyClient {
       return await res.json();
     } catch (err) {
       if (err instanceof ComfyError) throw err;
-      if (err.name === 'AbortError') throw new ComfyError(`ComfyUI 请求超时：${this.base}${path}`);
-      throw new ComfyError(`连不上 ComfyUI（${this.base}）：${err.message}`);
+      if (err.name === 'AbortError') throw new ComfyError(`ComfyUI request timed out: ${this.base}${path}`);
+      throw new ComfyError(`Cannot reach ComfyUI (${this.base}): ${err.message}`);
     } finally {
       clearTimeout(timer);
     }
@@ -74,16 +74,16 @@ export class ComfyClient {
     return this.request('/interrupt', { method: 'POST', body: {} });
   }
 
-  /** 提交图，返回 prompt_id；节点错误会带上原始细节便于定位 */
+  /** Submit a graph, return prompt_id; node errors include raw details for debugging */
   async submit(graph) {
     const clientId = `manga_${Math.random().toString(36).slice(2, 10)}`;
     const data = await this.request('/prompt', { method: 'POST', body: { prompt: graph, client_id: clientId } });
     if (data.node_errors && Object.keys(data.node_errors).length) {
       const first = Object.values(data.node_errors)[0];
-      const message = first?.errors?.[0]?.message || '节点校验失败';
-      throw new ComfyError(`工作流节点错误：${message}`, { status: 400, details: data.node_errors });
+      const message = first?.errors?.[0]?.message || 'node validation failed';
+      throw new ComfyError(`Workflow node error: ${message}`, { status: 400, details: data.node_errors });
     }
-    if (!data.prompt_id) throw new ComfyError('ComfyUI 没有返回 prompt_id', { details: data });
+    if (!data.prompt_id) throw new ComfyError('ComfyUI did not return a prompt_id', { details: data });
     return { promptId: data.prompt_id, clientId, queueNumber: data.number };
   }
 
@@ -97,8 +97,8 @@ export class ComfyClient {
   }
 
   /**
-   * 上传图片到 ComfyUI 的 input 目录，返回 LoadImage 认的路径（子目录会带上前缀）。
-   * 修图要用：编辑工作流的参考图必须先躺在 input 里。
+   * Upload an image to ComfyUI's input directory and return the path LoadImage recognizes (subdirectories get a prefix).
+   * Needed for editing: the edit workflow's reference image must first be in input.
    */
   async uploadImage(buffer, filename, { subfolder = 'moss', type = 'input', overwrite = true, timeoutMs = 60000 } = {}) {
     const form = new FormData();
@@ -118,7 +118,7 @@ export class ComfyClient {
       });
       if (!res.ok) {
         const detail = await res.text().catch(() => '');
-        throw new ComfyError(`上传参考图失败（${res.status}）${detail ? `：${detail.slice(0, 200)}` : ''}`, { status: res.status });
+        throw new ComfyError(`Failed to upload reference image (${res.status})${detail ? `: ${detail.slice(0, 200)}` : ''}`, { status: res.status });
       }
       const data = await res.json();
       const name = data?.name || filename;
@@ -126,15 +126,15 @@ export class ComfyClient {
       return sub ? `${sub}/${name}` : name;
     } catch (err) {
       if (err instanceof ComfyError) throw err;
-      if (err.name === 'AbortError') throw new ComfyError('上传参考图超时');
-      throw new ComfyError(`连不上 ComfyUI（${this.base}）：${err.message}`);
+      if (err.name === 'AbortError') throw new ComfyError('Reference image upload timed out');
+      throw new ComfyError(`Cannot reach ComfyUI (${this.base}): ${err.message}`);
     } finally {
       clearTimeout(timer);
     }
   }
 
   /**
-   * 边看进度边等结果。进度靠 WebSocket（失败就静默降级成纯轮询）。
+   * Wait for results while watching progress. Progress uses WebSocket (silently degrades to pure polling on failure).
    */
   async run(graph, { onProgress = () => {}, onEvent = () => {}, timeoutMs = this.timeoutMs } = {}) {
     const { promptId } = await this.submit(graph);
@@ -150,7 +150,7 @@ export class ComfyClient {
         if (entry.status?.status_str === 'error') {
           const msg = entry.status?.messages?.find((m) => m[0] === 'execution_error')?.[1];
           throw new ComfyError(
-            `生成失败${msg?.exception_message ? `：${msg.exception_message}` : ''}${msg?.node_type ? `（节点 ${msg.node_type}）` : ''}`,
+            `Generation failed${msg?.exception_message ? `: ${msg.exception_message}` : ''}${msg?.node_type ? ` (node ${msg.node_type})` : ''}`,
             { details: entry.status }
           );
         }
@@ -159,13 +159,13 @@ export class ComfyClient {
         onProgress({ value: 1, max: 1, node: null });
         return { promptId, images, entry, ms: Date.now() - started };
       }
-      throw new ComfyError('等待生成结果超时（可以调大设置里的超时时间）');
+      throw new ComfyError('Timed out waiting for generation result (you can increase the timeout in settings)');
     } finally {
       stop();
     }
   }
 
-  /** 打开 WS 听进度；返回关闭函数。所有异常都吞掉，绝不影响主流程。 */
+  /** Open a WebSocket to listen for progress; returns a close function. All errors are swallowed and never affect the main flow. */
   watch(promptId, { onProgress = () => {}, onEvent = () => {} } = {}) {
     if (typeof WebSocket !== 'function') return () => {};
     let socket;
@@ -192,13 +192,13 @@ export class ComfyClient {
       try {
         socket.close();
       } catch {
-        /* 已关闭 */
+        /* already closed */
       }
     };
   }
 }
 
-/** history.outputs 里所有图片产物 */
+/** All image outputs in history.outputs */
 export function collectImages(outputs = {}) {
   const out = [];
   for (const [nodeId, output] of Object.entries(outputs)) {

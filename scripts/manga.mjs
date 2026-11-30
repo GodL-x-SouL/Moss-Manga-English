@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-// moss-manga CLI —— Agent 操作漫画存档的唯一入口。
+// moss-manga CLI -- the single entry point for Agents to operate the manga archive.
 //
 //   node scripts/manga.mjs doctor
 //   node scripts/manga.mjs page show --page 1 --summary
 //
-// 所有命令都支持 --json，输出稳定的结构化结果；默认输出给人看的紧凑文本。
+// All commands support --json, which emits stable structured results; by default they emit compact text for humans.
 
 import { spawn } from 'node:child_process';
 import { readFile, writeFile, rm } from 'node:fs/promises';
@@ -54,7 +54,7 @@ import { pageOutline, projectOutline, warningsText, table, diffText } from './li
 
 const HERE = import.meta.dirname;
 const SERVER = resolve(HERE, '..', 'server.mjs');
-// 版本号只在 package.json 里写一次：更新检查就是拿它跟远端的 package.json 比
+// The version is written only once in package.json: the update check compares it with the remote package.json
 const VERSION = (() => {
   try {
     return JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8')).version || '0.0.0';
@@ -63,7 +63,7 @@ const VERSION = (() => {
   }
 })();
 
-// ---------------------------------------------------------------- 参数解析
+// ---------------------------------------------------------------- Argument parsing
 
 function parseArgs(argv) {
   const positional = [];
@@ -105,36 +105,36 @@ function out(payload, human) {
 
 function fail(message, code = 'error') {
   if (JSON_MODE) process.stdout.write(`${JSON.stringify({ ok: false, code, error: message }, null, 2)}\n`);
-  else process.stderr.write(`错误：${message}\n`);
+  else process.stderr.write(`Error: ${message}\n`);
   process.exit(1);
 }
 
-// ---------------------------------------------------------------- 通用解析
+// ---------------------------------------------------------------- Common resolution
 
 async function needProject() {
   if (flags.project) {
     const project = await getProject(DIR, String(flags.project));
-    if (!project) fail(`项目不存在：${flags.project}`);
+    if (!project) fail(`Project not found: ${flags.project}`);
     return project;
   }
   const projects = await listProjects(DIR);
   if (projects.length === 1) return projects[0];
-  if (!projects.length) fail('还没有任何项目，先用 `manga project new --name "名字"` 建一个');
-  fail(`有多个项目，请用 --project 指定：${projects.map((p) => p.slug).join(', ')}`);
+  if (!projects.length) fail('No projects yet; create one with `manga project new --name "Name"`');
+  fail(`Multiple projects; specify one with --project: ${projects.map((p) => p.slug).join(', ')}`);
 }
 
 async function needPage(project) {
   const ref = flags.page;
-  if (ref === undefined) fail('缺少 --page（页码，从 1 开始）');
+  if (ref === undefined) fail('Missing --page (page number, starting at 1)');
   const page = await getPage(DIR, project.slug, ref);
   if (!page) {
     const pages = await listPages(DIR, project.slug);
-    fail(`找不到第 ${ref} 页（现有：${pages.map((p) => p.index).join(', ') || '无'}）`);
+    fail(`Page ${ref} not found (available: ${pages.map((p) => p.index).join(', ') || 'none'})`);
   }
   return page;
 }
 
-// ---------------------------------------------------------------- 命令
+// ---------------------------------------------------------------- Commands
 
 async function cmdDoctor() {
   const configExists = existsSync(join(CONFIG_DIR, 'config.json'));
@@ -156,10 +156,10 @@ async function cmdDoctor() {
   };
 
   if (!configExists) {
-    result.problems.push('还没有初始化：先运行 `manga init`');
+    result.problems.push('Not initialized: run `manga init` first');
     out(
       result,
-      ['未初始化', `配置根：${CONFIG_DIR}`, `存档：${DIR}`, '下一步：manga init --comfy http://127.0.0.1:8188'].join('\n')
+      ['Not initialized', `Config root: ${CONFIG_DIR}`, `Archive: ${DIR}`, 'Next: manga init --comfy http://127.0.0.1:8188'].join('\n')
     );
     return;
   }
@@ -181,14 +181,14 @@ async function cmdDoctor() {
     result.comfy.loras = info.LoraLoader?.input?.required?.lora_name?.[0]?.length || 0;
   } catch (err) {
     result.comfy.error = err.message;
-    result.problems.push(`连不上 ComfyUI：${err.message}`);
+    result.problems.push(`Cannot reach ComfyUI: ${err.message}`);
   }
 
   let checked = null;
   try {
     const workflows = await listWorkflows(CONFIG_DIR);
     if (!config.workflow.name) {
-      result.problems.push('还没有工作流：把你的「导出 (API)」JSON 发我，改好后用 `manga workflow save` 存进去');
+      result.problems.push('No workflow configured: send me your "Export (API)" JSON, fix it, then save it with `manga workflow save`');
     } else {
       const wf = await readWorkflow(CONFIG_DIR, config.workflow.name).catch((err) => {
         result.problems.push(err.message);
@@ -202,20 +202,20 @@ async function cmdDoctor() {
           params: checked.params.map((p) => p.name),
           error: checked.error || '',
         };
-        if (checked.error) result.problems.push(`工作流解析失败：${checked.error}`);
-        else if (!checked.ok) result.problems.push(`工作流缺占位符：${checked.missing.map((m) => `{{${m}}}`).join('、')}（manga workflow check）`);
+        if (checked.error) result.problems.push(`Failed to parse workflow: ${checked.error}`);
+        else if (!checked.ok) result.problems.push(`Workflow missing placeholders: ${checked.missing.map((m) => `{{${m}}}`).join(', ')} (manga workflow check)`);
       }
     }
-    // 只在工作流真的用到 ckpt 时才要求
+    // Only require it when the workflow actually uses ckpt
     if (checked?.params?.some((p) => p.name === 'ckpt')) {
-    if (!result.ckpt) result.problems.push('这个工作流用了 {{ckpt}}，但还没填：manga config set params.ckpt=<文件名>');
-      else if (checkpoints.length && !checkpoints.includes(result.ckpt)) result.problems.push(`ckpt「${result.ckpt}」在 ComfyUI 里找不到`);
+    if (!result.ckpt) result.problems.push('This workflow uses {{ckpt}} but it is not set: manga config set params.ckpt=<filename>');
+      else if (checkpoints.length && !checkpoints.includes(result.ckpt)) result.problems.push(`ckpt "${result.ckpt}" not found in ComfyUI`);
     }
   } catch (err) {
-    result.problems.push(`读取工作流失败：${err.message}`);
+    result.problems.push(`Failed to read workflow: ${err.message}`);
   }
 
-  // 修图工作流是可选的：没配就不查；配了但缺文件 / 缺占位符才算问题
+  // The edit workflow is optional: no check if unconfigured; if configured but missing the file / placeholders, it is a problem
   if (config.edit?.name) {
     try {
       const wf = await readWorkflow(CONFIG_DIR, config.edit.name);
@@ -223,24 +223,24 @@ async function cmdDoctor() {
       const names = new Set(checkedEdit.params.map((p) => p.name));
       const missing = ['prompt', 'image', 'seed'].filter((key) => !names.has(key));
       result.edit = { name: wf.name, ok: !checkedEdit.error && !missing.length, params: checkedEdit.params.map((p) => p.name), missing };
-      if (checkedEdit.error) result.problems.push(`修图工作流解析失败：${checkedEdit.error}`);
+      if (checkedEdit.error) result.problems.push(`Failed to parse edit workflow: ${checkedEdit.error}`);
       else if (missing.length) {
         result.problems.push(
-          `修图工作流缺占位符：${missing.map((m) => `{{${m}}}`).join('、')}（三处：LoadImage 的 image、提示词节点、KSampler 的 seed）`
+          `Edit workflow missing placeholders: ${missing.map((m) => `{{${m}}}`).join(', ')} (three places: LoadImage image, the prompt node, KSampler seed)`
         );
       }
     } catch (err) {
-      result.problems.push(`修图工作流：${err.message}`);
+      result.problems.push(`Edit workflow: ${err.message}`);
     }
   }
 
   const projects = await listProjects(DIR).catch(() => []);
   result.projects = projects.length;
-  if (!archiveExists) result.problems.push(`存档还没建立：${DIR}（运行 manga init 会自动建）`);
+  if (!archiveExists) result.problems.push(`Archive not created: ${DIR} (running manga init creates it automatically)`);
   result.configured = result.comfy.reachable && Boolean(result.workflow.name) && result.workflow.ok && result.problems.length === 0;
 
-  // 看一眼有没有新版本：拉远端 package.json 跟本地版本号比。
-  // 连不上只是跳过，不算问题、不改退出码；更新本身交给人和 agent（AGENTS.md「8. 更新」）。
+  // Check for a new version: fetch the remote package.json and compare with the local version.
+  // If unreachable, just skip: not a problem, exit code unchanged; the update itself is left to humans and agents (AGENTS.md "8. Updating").
   const update = await checkUpdate({
     root: ROOT,
     current: VERSION,
@@ -254,15 +254,15 @@ async function cmdDoctor() {
   out(
     result,
     [
-      `配置根：${CONFIG_DIR}`,
-      `存档：${DIR}`,
-      `ComfyUI：${config.comfy.url} ${result.comfy.reachable ? `✓ ${result.comfy.version}` : '✗ 连不上'}`,
-      `工作流：${result.workflow.name || '（未设置）'} ${result.workflow.ok ? `✓ ${result.workflow.params.length} 个参数` : '✗'}`,
-      `修图：${config.edit?.name ? `${result.edit.name} ${result.edit.ok ? '✓' : '✗ 缺占位符'}` : '（未配置，网页不显示修图按钮）'}`,
-      `检查点：${result.ckpt || '（不需要）'}`,
-      `项目：${projects.length} 个`,
+      `Config root: ${CONFIG_DIR}`,
+      `Archive: ${DIR}`,
+      `ComfyUI: ${config.comfy.url} ${result.comfy.reachable ? `✓ ${result.comfy.version}` : '✗ unreachable'}`,
+      `Workflow: ${result.workflow.name || '(not set)'} ${result.workflow.ok ? `✓ ${result.workflow.params.length} params` : '✗'}`,
+      `Edit: ${config.edit?.name ? `${result.edit.name} ${result.edit.ok ? '✓' : '✗ missing placeholders'}` : '(not configured, no edit button in the web UI)'}`,
+      `Checkpoint: ${result.ckpt || '(not needed)'}`,
+      `Projects: ${projects.length}`,
       ...describeUpdate(update, { version: VERSION }),
-      result.configured ? '状态：已配置，可以直接开始画' : `状况：${result.problems.length} 个问题`,
+      result.configured ? 'Status: configured, ready to draw' : `Status: ${result.problems.length} problems`,
       ...result.problems.map((p) => `  - ${p}`),
     ].join('\n')
   );
@@ -283,11 +283,11 @@ async function cmdInit() {
   out(
     { ok: true, configDir: CONFIG_DIR, archive: DIR, config },
     [
-      `配置：${CONFIG_DIR}`,
-      `存档：${DIR}`,
-      `ComfyUI：${config.comfy.url}`,
-      `工作流：${config.workflow.name}`,
-      config.params && Object.keys(config.params).length ? `工作流参数：${Object.keys(config.params).join(', ')}` : '工作流参数：还没填（manga config set params.名字=值）',
+      `Config: ${CONFIG_DIR}`,
+      `Archive: ${DIR}`,
+      `ComfyUI: ${config.comfy.url}`,
+      `Workflow: ${config.workflow.name}`,
+      config.params && Object.keys(config.params).length ? `Workflow params: ${Object.keys(config.params).join(', ')}` : 'Workflow params: not set yet (manga config set params.name=value)',
     ].join('\n')
   );
 }
@@ -303,14 +303,14 @@ async function cmdConfig() {
     }
     return out({ ok: true, config }, JSON.stringify(config, null, 2));
   }
-  if (action !== 'set') fail('用法：manga config get [键] | manga config set 键=值 [键=值...]');
+  if (action !== 'set') fail('Usage: manga config get [key] | manga config set key=value [key=value...]');
 
   let config = await readConfig(CONFIG_DIR);
   const pairs = positional.slice(2);
-  if (!pairs.length) fail('至少给一个 键=值');
+  if (!pairs.length) fail('Provide at least one key=value');
   for (const pair of pairs) {
     const eq = pair.indexOf('=');
-    if (eq < 0) fail(`不是 键=值 形式：${pair}`);
+    if (eq < 0) fail(`Not in key=value form: ${pair}`);
     const key = pair.slice(0, eq);
     const raw = pair.slice(eq + 1);
     let value;
@@ -322,7 +322,7 @@ async function cmdConfig() {
     config = setPath(config, key, value);
   }
   await writeConfig(CONFIG_DIR, config);
-  out({ ok: true, config }, `已更新：${pairs.join('，')}`);
+  out({ ok: true, config }, `Updated: ${pairs.join(', ')}`);
 }
 
 async function cmdWorkflow() {
@@ -332,8 +332,8 @@ async function cmdWorkflow() {
     return out(
       { ok: true, workflows },
       table(
-        workflows.map((w) => [w.name, w.source, w.ok ? `${w.params.length} 参数` : '解析失败', w.params.map((p) => p.name).join(',')]),
-        ['文件', '来源', '状态', '参数']
+        workflows.map((w) => [w.name, w.source, w.ok ? `${w.params.length} params` : 'Parse failed', w.params.map((p) => p.name).join(',')]),
+        ['File', 'Source', 'Status', 'Params']
       )
     );
   }
@@ -341,30 +341,30 @@ async function cmdWorkflow() {
     return out(
       { ok: true, configDir: CONFIG_DIR, workflowsDir: join(CONFIG_DIR, 'workflows'), current: CONFIG.workflow.name, archive: DIR },
       [
-        `配置根：${CONFIG_DIR}`,
-        `工作流目录：${join(CONFIG_DIR, 'workflows')}`,
-        `当前工作流：${CONFIG.workflow.name}`,
-        '把改好的工作流 JSON 写到上面目录里的同名文件，或运行 manga workflow save <文件>。',
+        `Config root: ${CONFIG_DIR}`,
+        `Workflows dir: ${join(CONFIG_DIR, 'workflows')}`,
+        `Current workflow: ${CONFIG.workflow.name}`,
+        'Write the updated workflow JSON to a file with the same name in the directory above, or run manga workflow save <file>.',
       ].join('\n')
     );
   }
   if (action === 'save' || action === 'import') {
     const file = positional[2] || flags.file;
-    if (!file) fail('用法：manga workflow save <API JSON 文件> [--name default.json]');
+    if (!file) fail('Usage: manga workflow save <API JSON file> [--name default.json]');
     const name = String(flags.name || 'default.json');
     const saved = await saveWorkflow(CONFIG_DIR, String(file), name);
     if (!flags['no-activate']) await writeConfig(CONFIG_DIR, { workflow: { name: saved.name } });
     const lines = [
-      `已保存 ${saved.name}（${saved.nodeCount} 个节点，${saved.params.length} 个占位符）`,
-      `参数：${saved.params.map((p) => `{{${p.name}}}`).join(' ') || '（没有占位符）'}`,
-      flags['no-activate'] ? '没有切换当前生图工作流（--no-activate）。' : '已设为当前生图工作流。',
+      `Saved ${saved.name} (${saved.nodeCount} nodes, ${saved.params.length} placeholders)`,
+      `Params: ${saved.params.map((p) => `{{${p.name}}}`).join(' ') || '(no placeholders)'}`,
+      flags['no-activate'] ? 'Did not switch the current render workflow (--no-activate).' : 'Set as the current render workflow.',
       saved.ok
         ? saved.kind === 'edit'
-          ? '占位符齐全（{{prompt}} {{image}} {{seed}}）。'
-          : '三项关键占位符齐全（prompt / width / height）。'
-        : `缺：${saved.missing.map((m) => `{{${m}}}`).join('、')}`,
+          ? 'All placeholders present ({{prompt}} {{image}} {{seed}}).'
+          : 'All three key placeholders present (prompt / width / height).'
+        : `Missing: ${saved.missing.map((m) => `{{${m}}}`).join(', ')}`,
     ];
-    for (const w of saved.warnings) lines.push(`  提醒：${w}`);
+    for (const w of saved.warnings) lines.push(`  Note: ${w}`);
     return out({ ok: saved.ok, workflow: { name: saved.name, params: saved.params, missing: saved.missing, warnings: saved.warnings } }, lines.join('\n'));
   }
   if (action === 'check') {
@@ -375,12 +375,12 @@ async function cmdWorkflow() {
     return out(
       { ok: result.ok, ...result, name: wf.name },
       result.error
-        ? `解析失败：${result.error}`
+        ? `Parse failed: ${result.error}`
         : [
-            `${wf.name}：${result.nodeCount} 个节点${result.kind === 'edit' ? '（修图）' : ''}`,
-            `占位符：${result.params.map((p) => `{{${p.name}}}`).join(' ') || '（没有）'}`,
-            result.ok ? (result.kind === 'edit' ? '可以修图。' : '可以直接生成。') : `缺：${result.missing.map((m) => `{{${m}}}`).join('、')}`,
-            ...result.warnings.map((w) => `  提醒：${w}`),
+            `${wf.name}: ${result.nodeCount} nodes${result.kind === 'edit' ? ' (edit)' : ''}`,
+            `Placeholders: ${result.params.map((p) => `{{${p.name}}}`).join(' ') || '(none)'}`,
+            result.ok ? (result.kind === 'edit' ? 'Ready for editing.' : 'Ready to render.') : `Missing: ${result.missing.map((m) => `{{${m}}}`).join(', ')}`,
+            ...result.warnings.map((w) => `  Note: ${w}`),
           ].join('\n')
     );
   }
@@ -389,14 +389,14 @@ async function cmdWorkflow() {
     const wf = await readWorkflow(CONFIG_DIR, name);
     return out({ ok: true, ...wf }, wf.raw);
   }
-  fail('用法：manga workflow list | import <文件> | show');
+  fail('Usage: manga workflow list | import <file> | show');
 }
 
 async function cmdProject() {
   const action = positional[1] || 'list';
   if (action === 'new') {
     const name = String(flags.name || '').trim();
-    if (!name) fail('用法：manga project new --name "项目名" [--size page|page-hd|square|wide]');
+    if (!name) fail('Usage: manga project new --name "Project Name" [--size page|page-hd|square|wide]');
   const cfgNow = await readConfig(CONFIG_DIR);
   const canvas = String(flags.canvas || '').match(/^(\d+)x(\d+)$/i);
   const project = await createProject(DIR, {
@@ -405,13 +405,13 @@ async function cmdProject() {
     canvas: canvas ? [Number(canvas[1]), Number(canvas[2])] : cfgNow.defaults.canvas,
     defaults: { style: cfgNow.defaults.style, vertical: cfgNow.defaults.vertical },
   });
-    return out({ ok: true, project }, `已创建项目「${project.name}」，slug=${project.slug}`);
+    return out({ ok: true, project }, `Created project "${project.name}", slug=${project.slug}`);
   }
   if (action === 'list') {
     const projects = await listProjects(DIR);
     const rows = [];
     for (const p of projects) rows.push([p.slug, p.name, p.size, (await listPages(DIR, p.slug)).length]);
-    return out({ ok: true, projects }, table(rows, ['slug', '名称', '画布', '页数']));
+    return out({ ok: true, projects }, table(rows, ['slug', 'Name', 'Canvas', 'Pages']));
   }
   if (action === 'show') {
     const project = await needProject();
@@ -421,15 +421,15 @@ async function cmdProject() {
   if (action === 'delete') {
     const project = await needProject();
     await removeProject(DIR, project.slug);
-    return out({ ok: true }, `已删除项目「${project.name}」`);
+    return out({ ok: true }, `Deleted project "${project.name}"`);
   }
-  fail('用法：manga project new|list|show|delete');
+  fail('Usage: manga project new|list|show|delete');
 }
 
 async function cmdCharacter() {
   const project = await needProject();
   const action = positional[1] || 'list';
-  // 跟 normalizeCharacters 对齐：id 一律小写，页面里的 ref 也永远是小写
+  // In line with normalizeCharacters: ids are always lowercase, and refs on pages are lowercase too
   project.characters = normalizeCharacters(project.characters);
 
   if (action === 'list') {
@@ -443,18 +443,18 @@ async function cmdCharacter() {
     return out(
       { ok: true, characters: project.characters },
       rows.length
-        ? table(rows, ['id', '名字', '备注', '外貌（英文）'])
-        : '这个项目还没有角色，用 `manga character add --id reina --name Reina --look "..."` 加一个',
+        ? table(rows, ['id', 'Name', 'Note', 'Look (English)'])
+        : 'This project has no characters yet; add one with `manga character add --id reina --name Reina --look "..."',
     );
   }
 
   const id = cleanCharacterId(flags.id);
 
-  // 变种：manga character variant set|remove|list --id <角色> --variant <变种>
+  // Variants: manga character variant set|remove|list --id <character> --variant <variant>
   if (action === 'variant') {
     const sub = positional[2] || 'list';
     const char = project.characters.find((item) => item.id === id);
-    if (!char) fail(`没有这个角色：${id || '（缺 --id）'}，先用 \`manga character list\` 看有哪些`);
+    if (!char) fail(`No such character: ${id || '(missing --id)'}; see available ones with \`manga character list\``);
     const variantId = cleanCharacterId(flags.variant);
 
     if (sub === 'list') {
@@ -462,17 +462,17 @@ async function cmdCharacter() {
       return out(
         { ok: true, variants: variantsOf(char) },
         rows.length
-          ? table(rows, ['变种 id', '名字（进提示词）', '备注', '差分外貌（英文）'])
-          : `「${char.name}」还没有变种，用 \`manga character variant set --id ${id} --variant 15_nude --look "..."\` 加一个`,
+          ? table(rows, ['Variant id', 'Name (in prompt)', 'Note', 'Look delta (English)'])
+          : `"${char.name}" has no variants yet; add one with \`manga character variant set --id ${id} --variant 15_nude --look "..."\``,
       );
     }
-    if (!variantId) fail('需要 --variant（ASCII，例如 15_nude）');
+    if (!variantId) fail('--variant required (ASCII, e.g. 15_nude)');
 
     if (sub === 'set') {
       const look = String(flags.look || '').trim();
-      if (!look) fail('需要 --look：这个变种的差分外貌（英文），会拼在基础外貌后面');
+      if (!look) fail('--look required: this variant\'s look delta (English), appended to the base look');
       const previous = variantsOf(char).find((variant) => variant.id === variantId) || null;
-      // 没给 --name / --note 就沿用这个变种原来的，别因为改个外貌把名字和备注打没
+      // If --name / --note are not given, keep the variant's existing ones; do not erase the name and note just because the look changed
       const name = String(flags.name || previous?.name || variantId).trim();
       const note = String(flags.note !== undefined ? flags.note : previous?.note || '').trim();
       const list = variantsOf(char).filter((variant) => variant.id !== variantId);
@@ -481,35 +481,35 @@ async function cmdCharacter() {
       await saveProject(DIR, project);
       return out(
         { ok: true, character: char.id, variant: { id: variantId, name, look, ...(note ? { note } : {}) } },
-        `已${previous ? '更新' : '添加'}变种 ${name}（${char.id} / ${variantId}）`,
+        `${previous ? 'Updated' : 'Added'} variant ${name} (${char.id} / ${variantId})`,
       );
     }
 
     if (sub === 'remove') {
       const before = variantsOf(char).length;
       char.variants = variantsOf(char).filter((variant) => variant.id !== variantId);
-      if (variantsOf(char).length === before) fail(`「${char.name}」没有这个变种：${variantId}`);
+      if (variantsOf(char).length === before) fail(`"${char.name}" has no such variant: ${variantId}`);
       if (!char.variants.length) delete char.variants;
       await saveProject(DIR, project);
-      return out({ ok: true }, `已删除变种 ${variantId}（${char.id}）`);
+      return out({ ok: true }, `Deleted variant ${variantId} (${char.id})`);
     }
 
-    fail('用法：manga character variant list|set|remove --id <角色> [--variant <变种> --name "NUDE 15" --look "…"]');
+    fail('Usage: manga character variant list|set|remove --id <character> [--variant <variant> --name "NUDE 15" --look "..."]');
   }
 
   if (action === 'add' || action === 'set') {
-    if (!id) fail('需要 --id，只允许 ASCII（例如 reina）');
+    if (!id) fail('--id required, ASCII only (e.g. reina)');
     const existing = project.characters.find((char) => char.id === id);
-    // 只想改外貌时别把名字打回 id：没给 --name 就沿用原来的
+    // When only changing the look, don't reset the name to the id: without --name, keep the existing one
     const name = String(flags.name || existing?.name || id).trim();
     const look = String(flags.look || '').trim();
     const note = String(flags.note || '').trim();
-    if (!look) fail('需要 --look：英文外貌描述（发型、五官、服装、体型），不要写汉字名');
+    if (!look) fail('--look required: English look description (hairstyle, features, clothing, body); do not write Chinese names');
 
     if (existing) {
       existing.name = name;
       existing.look = look;
-      // 同理：没传 --note 就别动备注，传了空串才清掉
+      // Same here: without --note, leave the note alone; only an explicit empty string clears it
       if (flags.note !== undefined) {
         if (note) existing.note = note;
         else delete existing.note;
@@ -518,25 +518,25 @@ async function cmdCharacter() {
       project.characters.push({ id, name, look, ...(note ? { note } : {}) });
     }
     await saveProject(DIR, project);
-    // 名字里的编号是 summary 自动解析角色表的依据，写错不拦，只提醒
+    // The number in the name is what summary uses to auto-parse the character list; a wrong one is not blocked, only warned
     const named = /^CHARACTER\s+\w+\s*-\s*\S+/i.test(name)
       ? ''
-      : `\n提示：名字建议写成「CHARACTER ONE - ${name}」，summary 会自动带上这个编号`;
+      : `\nTip: name it "CHARACTER ONE - ${name}"; summary will pick up the number automatically`;
     return out(
       { ok: true, character: { id, name, look, ...(note ? { note } : {}) } },
-      `已${existing ? '更新' : '添加'}角色 ${name}（${id}）${named}`,
+      `${existing ? 'Updated' : 'Added'} character ${name} (${id})${named}`,
     );
   }
 
   if (action === 'remove') {
     const before = project.characters.length;
     project.characters = project.characters.filter((char) => char.id !== id);
-    if (project.characters.length === before) fail(`没有这个角色：${id}`);
+    if (project.characters.length === before) fail(`No such character: ${id}`);
     await saveProject(DIR, project);
-    return out({ ok: true }, `已删除角色 ${id}`);
+    return out({ ok: true }, `Deleted character ${id}`);
   }
 
-  fail('用法：manga character list|add|set|remove|variant [--id ID --name 名字 --look "英文外貌"] [--variant 变种]');
+  fail('Usage: manga character list|add|set|remove|variant [--id ID --look "English look"] [--variant Variant]');
 }
 
 async function cmdPage() {
@@ -548,7 +548,7 @@ async function cmdPage() {
       title: String(flags.title || ''),
       items: flags.blank ? [] : undefined,
     });
-    return out({ ok: true, page: created.page }, `已新建第 ${created.page.index} 页（${created.page.id}），${created.page.items.length} 项`);
+    return out({ ok: true, page: created.page }, `Created page ${created.page.index} (${created.page.id}), ${created.page.items.length} items`);
   }
 
   if (action === 'list') {
@@ -557,7 +557,7 @@ async function cmdPage() {
       { ok: true, pages },
       table(
         pages.map((p) => [p.index, p.id, p.title || '—', p.items, p.rev]),
-        ['页', 'id', '标题', '项', 'rev']
+        ['Page', 'id', 'Title', 'Items', 'rev']
       )
     );
   }
@@ -573,18 +573,18 @@ async function cmdPage() {
     let patch = null;
     if (flags.file) patch = JSON.parse(await readFile(resolve(String(flags.file)), 'utf8'));
     else if (flags.patch) patch = JSON.parse(String(flags.patch));
-    if (!patch) fail('需要 --file <patch.json> 或 --patch \'{"title":"..."}\'');
+    if (!patch) fail('--file <patch.json> or --patch \'{"title":"..."}\' required');
 
     const next = applyPatch(page, patch, { replace: Boolean(flags.replace) });
     const ops = diffPage(page, next);
     const refused = checkScope(await readConfig(CONFIG_DIR), ops);
     if (refused.length) {
-      fail(`这些改动超出了允许范围（${refused.join('、')}）：${ops.map(describeOp).join('；')}`, 'scope');
+      fail(`These changes are out of the allowed scope (${refused.join(', ')}): ${ops.map(describeOp).join('; ')}`, 'scope');
     }
     const saved = await savePage(DIR, project.slug, next, { actor: 'cli' });
     return out(
       { ok: true, page: saved.page, rev: saved.rev, ops: saved.ops },
-      saved.ops.length ? `已保存第 ${page.index} 页（rev ${saved.rev}）\n${saved.ops.map((o) => `  ${describeOp(o)}`).join('\n')}` : '没有变化'
+      saved.ops.length ? `Saved page ${page.index} (rev ${saved.rev})\n${saved.ops.map((o) => `  ${describeOp(o)}`).join('\n')}` : 'No changes'
     );
   }
 
@@ -592,19 +592,19 @@ async function cmdPage() {
   if (action === 'add-character') {
     const page = await needPage(project);
     const ref = String(flags.ref || '').trim().toLowerCase();
-    if (!ref) fail('需要 --ref（项目角色表里的 id），先用 `manga character list` 看有哪些');
+    if (!ref) fail('--ref required (id from the project character list); see available ones with `manga character list`');
     const chars = Array.isArray(project.characters) ? project.characters : [];
     const owner = chars.find((char) => char.id === ref);
     if (!owner) {
-      fail(`项目里没有这个角色：${ref}（现有：${chars.map((c) => c.id).join(', ') || '无'}）`);
+      fail(`No such character in the project: ${ref} (available: ${chars.map((c) => c.id).join(', ') || 'none'})`);
     }
 
-    // 变种：给了就校验，没给就取第一个（顺序即默认值）
+    // Variants: if given, validate; otherwise take the first (order is the default)
     const wanted = String(flags.variant || '').trim().toLowerCase();
     const variants = variantsOf(owner);
     const fallback = wanted ? '' : variants[0]?.id || '';
     if (wanted && !variants.some((variant) => variant.id === wanted)) {
-      fail(`「${owner.name}」没有这个变种：${wanted}（现有：${variants.map((v) => v.id).join(', ') || '无'}）`);
+      fail(`"${owner.name}" has no such variant: ${wanted} (available: ${variants.map((v) => v.id).join(', ') || 'none'})`);
     }
     const variant = wanted || fallback;
 
@@ -612,7 +612,7 @@ async function cmdPage() {
     const raw = String(flags.bbox || '').trim();
     if (raw) {
       const nums = raw.split(/[,\s]+/).filter(Boolean).map(Number);
-      if (nums.length !== 4 || nums.some((n) => !Number.isFinite(n))) fail('--bbox 要四个数：x1,y1,x2,y2');
+      if (nums.length !== 4 || nums.some((n) => !Number.isFinite(n))) fail('--bbox needs four numbers: x1,y1,x2,y2');
       bbox = nums;
     }
 
@@ -630,26 +630,26 @@ async function cmdPage() {
     const saved = await savePage(DIR, project.slug, next, { actor: 'cli' });
     const hint = flags.desc
       ? ''
-      : '\n还没有 desc：这一格不会出图，补上「CHARACTER ONE - 名字, inside PANEL ONE only, 姿势」才会进提示词';
-    const picked = variant && !wanted ? `，默认用了第一个变种 ${variant}` : '';
+      : '\nNo desc yet: this panel will not be rendered; add "CHARACTER ONE - Name, inside PANEL ONE only, pose" to include it in the prompt';
+    const picked = variant && !wanted ? `, defaulted to the first variant ${variant}` : '';
     return out(
       { ok: true, item, page: saved.page, rev: saved.rev },
-      `已把「${ref}」加到第 ${page.index} 页（${item.id}，rev ${saved.rev}）${picked}，拖到想要的位置即可${hint}`,
+      `Added "${ref}" to page ${page.index} (${item.id}, rev ${saved.rev})${picked}; drag it into place${hint}`,
     );
   }
 
   if (action === 'delete') {
     const page = await needPage(project);
     await removePage(DIR, project.slug, page.id);
-    return out({ ok: true }, `已删除第 ${page.index} 页`);
+    return out({ ok: true }, `Deleted page ${page.index}`);
   }
 
-  fail('用法：manga page new|list|show|set|add-character|apply|delete');
+  fail('Usage: manga page new|list|show|set|add-character|apply|delete');
 }
 
 /**
- * 应用补丁：数组默认按 id 合并（只改你写的那几条），--replace 才是整体替换。
- * 删除用 patch.removePanels / patch.removeBubbles 显式列出 id。
+ * Apply a patch: arrays merge by id by default (only the entries you write are changed); --replace replaces wholesale.
+ * Deletes are explicit via patch.removePanels / patch.removeBubbles listing ids.
  */
 function applyPatch(page, patch, { replace = false } = {}) {
   const next = { ...page };
@@ -684,13 +684,13 @@ function checkScope(config, ops) {
   const editable = config.editable || {};
   const refused = new Set();
   for (const op of ops) {
-    if (op.op === 'page' && op.field === 'style' && editable.style === false) refused.add('画风');
-    if (op.target === 'panel' && editable.layout === false) refused.add('版面');
+    if (op.op === 'page' && op.field === 'style' && editable.style === false) refused.add('Art style');
+    if (op.target === 'panel' && editable.layout === false) refused.add('Layout');
     if (op.target === 'bubble') {
-      if (op.op === 'bbox' && editable.layout === false) refused.add('版面');
-      if (op.op === 'text' && editable.text === false) refused.add('台词');
-      if (op.op === 'field' && op.field === 'type' && editable.bubbleType === false) refused.add('气泡类型');
-      if (op.op === 'add' && editable.text === false) refused.add('台词');
+      if (op.op === 'bbox' && editable.layout === false) refused.add('Layout');
+      if (op.op === 'text' && editable.text === false) refused.add('Dialogue');
+      if (op.op === 'field' && op.field === 'type' && editable.bubbleType === false) refused.add('Bubble type');
+      if (op.op === 'add' && editable.text === false) refused.add('Dialogue');
     }
   }
   return [...refused];
@@ -704,7 +704,7 @@ async function cmdCompile() {
   if (JSON_MODE) return out({ ok: true, json: compiled.json, doc: compiled.doc, warnings, stats: compiled.stats }, '');
   return out(
     { ok: true, json: compiled.json, warnings },
-    `第 ${page.index} 页编译结果（${compiled.stats.bytes} 字节，${compiled.stats.items} 项）\n${warningsText(warnings)}\n\n${compiled.json}`
+    `Compile result for page ${page.index} (${compiled.stats.bytes} bytes, ${compiled.stats.items} items)\n${warningsText(warnings)}\n\n${compiled.json}`
   );
 }
 
@@ -718,12 +718,12 @@ async function cmdRender() {
     if (!prepared.ok) return fail(prepared.error, 'render');
     return out(
       { ok: true, dryRun: true, workflow: prepared.workflow, values: prepared.values, graph: prepared.graph },
-      `会使用工作流 ${prepared.workflow}，seed=${prepared.values.seed}\n${warningsText(prepared.warnings)}`
+      `Will use workflow ${prepared.workflow}, seed=${prepared.values.seed}\n${warningsText(prepared.warnings)}`
     );
   }
 
   const started = Date.now();
-  // 预览服务器开着的话，播报一声：网页那边立刻能看到「生成中…」，而不是等出图落地
+  // If the preview server is running, announce: the web UI can immediately see "Generating..." rather than waiting for the image to land
   const reporter = await createReporter({ dir: DIR });
   await reporter.start({ project: project.slug, page: page.id, index: page.index, title: page.title || '', kind: 'render' });
   try {
@@ -736,7 +736,7 @@ async function cmdRender() {
       config,
       opts: flags,
       onProgress: (p) => {
-        if (!JSON_MODE && p?.max) process.stderr.write(`\r生成中 ${Math.round((p.value / p.max) * 100)}%   `);
+        if (!JSON_MODE && p?.max) process.stderr.write(`\rGenerating ${Math.round((p.value / p.max) * 100)}%   `);
         reporter.tick(p?.max ? Math.round((p.value / p.max) * 100) : undefined);
       },
     });
@@ -747,9 +747,9 @@ async function cmdRender() {
       ...(Number.isFinite(result.seed) ? { seed: result.seed } : {}),
     });
     const human = [
-      `第 ${page.index} 页已生成（${Date.now() - started}ms）`,
-      `图片：${result.image}`,
-      `seed：${result.seed}`,
+      `Page ${page.index} rendered (${Date.now() - started}ms)`,
+      `Image: ${result.image}`,
+      `Seed: ${result.seed}`,
       warningsText(result.warnings),
     ].join('\n');
     out({ ok: true, ...result }, human);
@@ -765,39 +765,39 @@ async function cmdEdit() {
   const config = await readConfig(CONFIG_DIR);
 
   const opts = { ...flags };
-  // 涂鸦图：网页里画好的那张整页图，直接当参考图喂进去
+  // Overlay: the full-page image drawn in the web UI, fed directly as the reference
   if (flags.overlay) {
     try {
       opts.overlay = await readFile(resolve(String(flags.overlay)));
       opts.overlayExt = (String(flags.overlay).split('.').pop() || 'png').toLowerCase();
     } catch (err) {
-      return fail(`读不到涂鸦图 ${flags.overlay}：${err.message}`, 'edit');
+      return fail(`Cannot read overlay ${flags.overlay}: ${err.message}`, 'edit');
     }
   }
   if (flags.marks) {
-    // 标记是一段 JSON，Windows 下直接写在命令行里引号很容易被吃掉：支持 --marks @文件
+    // Marks are JSON; on Windows, quotes on the command line easily get eaten: support --marks @file
     try {
       const raw = String(flags.marks).startsWith('@')
         ? await readFile(resolve(String(flags.marks).slice(1)), 'utf8')
         : String(flags.marks);
       opts.marks = JSON.parse(raw);
     } catch {
-      return fail('--marks 要写成 JSON，例如 \'[{"tool":"rect","color":"red"}]\'，或 --marks @marks.json', 'edit');
+      return fail('--marks must be JSON, e.g. \'[{"tool":"rect","color":"red"}]\', or --marks @marks.json', 'edit');
     }
   }
 
   if (flags['dry-run']) {
     const prepared = await prepareEdit({ dir: DIR, configDir: CONFIG_DIR, project, page, config, opts });
     if (!prepared.ok) return fail(prepared.error, 'edit');
-    const graph = fillEdit(prepared, '<上传后的参考图>');
+    const graph = fillEdit(prepared, '<uploaded reference image>');
     return out(
       { ok: true, dryRun: true, workflow: prepared.workflow, base: prepared.base.id, prompt: prepared.prompt, marks: prepared.marks, values: prepared.values, graph },
-      [`会基于 ${prepared.base.id} 修图，工作流 ${prepared.workflow}`, `提示词：${prepared.prompt}`].join('\n')
+      [`Will edit from ${prepared.base.id} using workflow ${prepared.workflow}`, `Prompt: ${prepared.prompt}`].join('\n')
     );
   }
 
   const started = Date.now();
-  // 修图同样播报：网页浮窗里能看到「修图中…」，完成后结果直接落进列表
+  // Editing also announces: the web UI panel shows "Editing...", and the result lands in the list when done
   const reporter = await createReporter({ dir: DIR });
   await reporter.start({
     project: project.slug,
@@ -817,17 +817,17 @@ async function cmdEdit() {
       config,
       opts,
       onProgress: (p) => {
-        if (!JSON_MODE && p?.max) process.stderr.write(`\r修图中 ${Math.round((p.value / p.max) * 100)}%   `);
+        if (!JSON_MODE && p?.max) process.stderr.write(`\rEditing ${Math.round((p.value / p.max) * 100)}%   `);
         reporter.tick(p?.max ? Math.round((p.value / p.max) * 100) : undefined);
       },
     });
     if (!JSON_MODE) process.stderr.write('\r');
     await reporter.done({ versionId: result.version?.id, image: result.image });
     const human = [
-      `第 ${page.index} 页已修好（${Date.now() - started}ms，基于 ${result.base}）`,
-      `图片：${result.image}`,
-      `版本：${result.version.id}`,
-      `提示词：${result.prompt}`,
+      `Page ${page.index} edited (${Date.now() - started}ms, from ${result.base})`,
+      `Image: ${result.image}`,
+      `Version: ${result.version.id}`,
+      `Prompt: ${result.prompt}`,
     ].join('\n');
     out({ ok: true, ...result }, human);
   } catch (err) {
@@ -839,7 +839,7 @@ async function cmdEdit() {
 async function cmdChanges() {
   const since = flags.since !== undefined ? Number(flags.since) : undefined;
   const result = await changes(DIR, since);
-  // 给每页补上当前校验提醒数，省得 Agent 再跑一次 compile
+  // Add the current validation warning count to each page so the Agent does not have to run compile again
   for (const group of result.pages) {
     const project = await getProject(DIR, group.project);
     const page = await getPage(DIR, group.project, group.page);
@@ -855,7 +855,7 @@ async function cmdChanges() {
 
 async function cmdAck() {
   const result = await ack(DIR);
-  out({ ok: true, ...result }, `已确认，ackedRev = ${result.ackedRev}`);
+  out({ ok: true, ...result }, `Acknowledged, ackedRev = ${result.ackedRev}`);
 }
 
 async function cmdServe() {
@@ -865,7 +865,7 @@ async function cmdServe() {
     const pid = Number((await readFile(pidFile, 'utf8')).trim());
     try {
       process.kill(pid, 0);
-      return out({ ok: true, running: true, url: `http://127.0.0.1:${port}` }, `预览服务已经在跑：http://127.0.0.1:${port}`);
+      return out({ ok: true, running: true, url: `http://127.0.0.1:${port}` }, `Preview server is already running: http://127.0.0.1:${port}`);
     } catch {
       await rm(pidFile, { force: true });
     }
@@ -886,33 +886,33 @@ async function cmdServe() {
       const res = await fetch(`${url}/api/health`);
       if (res.ok) break;
     } catch {
-      /* 还没起来 */
+      /* not up yet */
     }
   }
   if (flags.open) openBrowser(url);
-  out({ ok: true, running: true, url, pid: child.pid }, `预览已启动：${url}\n改完页面保存后刷新即可；关闭用 manga stop`);
+  out({ ok: true, running: true, url, pid: child.pid }, `Preview started: ${url}\nSave your page edits and refresh; stop with manga stop`);
 }
 
 async function cmdStop() {
-  // 按端口找进程：不依赖 pid 文件，start.bat / serve / node server.mjs 都能关
+  // Find the process by port: no dependency on the pid file; start.bat / serve / node server.mjs can all be stopped
   const port = Number(flags.port || 5123);
   const pids = await pidsOnPort(port);
   if (!pids.length) {
     await rm(join(DIR, 'server.pid'), { force: true });
-    return out({ ok: true, running: false }, '预览服务没有在跑');
+    return out({ ok: true, running: false }, 'Preview server is not running');
   }
   for (const pid of pids) {
     try {
       process.kill(pid);
     } catch {
-      /* 已经没了 */
+      /* already gone */
     }
   }
   await rm(join(DIR, 'server.pid'), { force: true });
-  out({ ok: true, running: false, port }, `预览服务已关闭（端口 ${port}）`);
+  out({ ok: true, running: false, port }, `Preview server stopped (port ${port})`);
 }
 
-/** 查某个端口上的监听进程（Windows / *nix） */
+/** Find the process listening on a port (Windows / *nix) */
 async function pidsOnPort(port) {
   try {
     if (process.platform === 'win32') {
@@ -941,52 +941,52 @@ function openBrowser(url) {
   try {
     spawn(cmd, args, { detached: true, stdio: 'ignore' }).unref();
   } catch {
-    /* 打不开就算了，URL 已经打印 */
+    /* If it won't open, no matter; the URL is already printed */
   }
 }
 
 function cmdHelp() {
   process.stdout.write(`moss-manga CLI v${VERSION}
 
-  配置
-    manga doctor                          检查配置、ComfyUI、工作流、有没有新版本
-                                          （--fresh 强制重查，--no-update 不联网）
+   Config
+    manga doctor                          Check config, ComfyUI, workflows, and whether a new version exists
+                                          (--fresh force recheck, --no-update stay offline)
     manga init [--comfy URL] [--ckpt NAME] [--workflow FILE] [--archive DIR]
-    manga config get [键] | config set 键=值 ...
-    manga workflow path                   打印工作流该放哪（配置根）
-    manga workflow save <文件> [--name default.json] [--no-activate]
+    manga config get [key] | config set key=value ...
+    manga workflow path                   Print where workflows go (config root)
+    manga workflow save <file> [--name default.json] [--no-activate]
     manga workflow check [--name default.json]
     manga workflow list | show
 
-  项目与页面
-    manga project new --name "名字" [--size page]
+   Projects and pages
+    manga project new --name "Name" [--size page]
     manga project list | show | delete
-    manga character list                         项目角色表（外貌只写一次）
+    manga character list                         Project character list (write looks only once)
     manga character add --id shion --name "CHARACTER ONE - SHION" --look "18, long straight black hair, ..."
-    manga character set --id shion --look "..."  改某个角色
+    manga character set --id shion --look "..."  Update a character
     manga character remove --id shion
     manga character variant set --id shion --variant 15_nude --name "NUDE 15" --look "15 years old, completely naked"
     manga character variant remove --id shion --variant 15_nude
-    manga page new [--title 标题] [--blank]     默认给一个整页框，排版自己定
+    manga page new [--title Title] [--blank]     Starts with one full-page frame; arrange it yourself
     manga page list
     manga page show --page N [--summary]
-    manga page set  --page N --file patch.json   items 按 id 合并
+    manga page set  --page N --file patch.json   items merge by id
     manga page delete --page N
 
-  出图
-    manga compile --page N                       打印 Moss JSON 与校验
+   Rendering
+    manga compile --page N                       Print MOSS JSON and validation
     manga render  --page N [--seed S] [--steps N] [--dry-run]
-    manga edit    --page N --prompt "把左上角气泡的尾巴删掉" [--seed S] [--dry-run]
+    manga edit    --page N --prompt "Delete the tail of the top-left speech bubble" [--seed S] [--dry-run]
     manga changes [--since N] | manga ack
 
-  预览
+   Preview
     manga serve [--port 5123] [--open] | manga stop | manga open
 
- 全局：--dir <存档目录>  --project <slug>  --json
+ Global: --dir <archive dir>  --project <slug>  --json
 `);
 }
 
-// ---------------------------------------------------------------- 分发
+// ---------------------------------------------------------------- Dispatch
 
 const COMMANDS = {
   doctor: cmdDoctor,

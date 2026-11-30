@@ -1,4 +1,4 @@
-// 渲染一页：编译 → 填工作流 → 提交 ComfyUI → 取图 → 存版本。
+// Render one page: compile → fill workflow → submit to ComfyUI → fetch image → save version.
 
 import { compilePage } from '../../core/compile.mjs';
 import { blocking } from '../../core/validate.mjs';
@@ -9,12 +9,12 @@ import { saveImage, addVersion } from './archive.mjs';
 export async function prepareRender({ dir, configDir = dir, project, page, config, opts = {} }) {
   const compiled = compilePage(page, project);
   const errors = blocking(compiled.warnings);
-  if (errors.length) return { ok: false, error: `这一页还有错误：${errors[0].message}`, warnings: compiled.warnings };
+  if (errors.length) return { ok: false, error: `This page still has errors: ${errors[0].message}`, warnings: compiled.warnings };
 
   if (!config.workflow?.name) {
     return {
       ok: false,
-      error: '还没有工作流：把你的 ComfyUI「导出 (API)」JSON 发我，改好占位符后用 `manga workflow save` 存进去',
+      error: 'No workflow configured: send me your ComfyUI "Export (API)" JSON, fix the placeholders, then save it with `manga workflow save`',
       warnings: compiled.warnings,
     };
   }
@@ -26,17 +26,17 @@ export async function prepareRender({ dir, configDir = dir, project, page, confi
     return { ok: false, error: err.message, warnings: compiled.warnings };
   }
 
-  // 修图工作流（带 {{image}}）喂不进生图：它没有 {{width}}/{{height}}，误配了要说清楚
+  // An edit workflow (with {{image}}) cannot be used for rendering: it has no {{width}}/{{height}}; explain clearly if misconfigured
   const meta = checkWorkflow(workflow.raw);
   if (meta.kind === 'edit') {
     return {
       ok: false,
-      error: `工作流 ${workflow.name} 是修图工作流（含 {{image}}），不能拿来生图；修图用 \`manga edit\``,
+      error: `Workflow ${workflow.name} is an edit workflow (contains {{image}}) and cannot be used for rendering; use \`manga edit\` for edits`,
       warnings: compiled.warnings,
     };
   }
 
-  // 取值：自动项覆盖一切；用户参数 项目 > 全局
+  // Values: automatic params override everything; user params: project > global
   const auto = buildValues({ page, opts });
   auto.prompt = compiled.json;
   const values = { ...(config.params || {}), ...(project?.params || {}), ...auto };
@@ -62,7 +62,7 @@ export async function renderPage({ dir, configDir, slug, project, page, config, 
   });
 
   const image = result.images[0];
-  if (!image) throw new Error('ComfyUI 没有返回任何图片（工作流里需要一个 SaveImage 之类节点）');
+  if (!image) throw new Error('ComfyUI returned no images (the workflow needs a SaveImage-type node)');
 
   const buffer = await client.view({ filename: image.filename, subfolder: image.subfolder, type: image.type });
   const ext = (image.filename.split('.').pop() || 'png').toLowerCase();

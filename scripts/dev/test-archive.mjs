@@ -1,4 +1,4 @@
-// 存档与 diff 的自测：不依赖 ComfyUI。
+// Self-test for the archive and diff: no ComfyUI needed.
 //   node scripts/dev/test-archive.mjs
 
 import assert from 'node:assert/strict';
@@ -43,9 +43,9 @@ async function test(name, fn) {
   }
 }
 
-// ---------------------------------------------------------------- 纯函数
+// ---------------------------------------------------------------- Pure functions
 
-await test('diff 能认出 bbox 变化', () => {
+await test('diff detects bbox changes', () => {
   const before = { items: [{ type: 'panel', id: 'a', bbox: [8, 8, 760, 400], caption: 'x' }] };
   const after = { items: [{ type: 'panel', id: 'a', bbox: [8, 8, 760, 424], caption: 'x' }] };
   const ops = diffPage(before, after);
@@ -54,11 +54,11 @@ await test('diff 能认出 bbox 变化', () => {
   assert.deepEqual(ops[0].to, [8, 8, 760, 424]);
 });
 
-await test('diff 能认出文本变化与增删', () => {
+await test('diff detects text changes and add/remove', () => {
   const before = {
     items: [
       { type: 'panel', id: 'a', bbox: [0, 0, 10, 10] },
-      { type: 'bubble', id: 'b', text: '旧', bbox: [0, 0, 10, 10] },
+      { type: 'bubble', id: 'b', text: 'old', bbox: [0, 0, 10, 10] },
     ],
   };
   const after = {
@@ -72,17 +72,17 @@ await test('diff 能认出文本变化与增删', () => {
   assert.ok(ops.some((o) => o.op === 'remove' && o.id === 'b'));
 });
 
-await test('没有改动就不产生操作', () => {
+await test('no changes produce no operations', () => {
   const page = { items: [{ type: 'panel', id: 'a', bbox: [0, 0, 10, 10] }] };
   assert.deepEqual(diffPage(page, JSON.parse(JSON.stringify(page))), []);
 });
 
-// ---------------------------------------------------------------- 存档
+// ---------------------------------------------------------------- Archive
 
 const dir = await mkdtemp(join(tmpdir(), 'moss-test-'));
 const configDir = await mkdtemp(join(tmpdir(), 'moss-config-'));
 
-await test('配置根与存档是两棵树', async () => {
+await test('config root and archive are two separate trees', async () => {
   await ensureConfig(configDir);
   await ensureArchive(dir);
   const config = await readConfig(configDir);
@@ -90,14 +90,14 @@ await test('配置根与存档是两棵树', async () => {
   assert.ok(config.comfy.url.startsWith('http'));
   const state = await readState(dir);
   assert.equal(state.rev, 0);
-  // 存档里不应该有 config.json
+  // The archive should not contain config.json
   assert.equal(await exists(join(dir, 'config.json')), false);
 });
 
-await test('建项目 / 建页 / rev 递增', async () => {
+await test('create project / create page / rev increments', async () => {
   const project = await createProject(dir, { name: 'Test Book' });
   assert.equal(project.slug, 'test-book');
-  const created = await createPage(dir, project.slug, { title: '第一页' });
+  const created = await createPage(dir, project.slug, { title: 'Page 1' });
   assert.equal(created.page.id, 'p01');
   assert.equal(created.page.index, 1);
   assert.ok(created.rev > 0);
@@ -105,18 +105,18 @@ await test('建项目 / 建页 / rev 递增', async () => {
   assert.equal(pages.length, 1);
 });
 
-await test('保存页面会记 journal 并推进 rev', async () => {
+await test('saving a page records a journal entry and advances rev', async () => {
   const project = { slug: 'test-book' };
   const page = await getPage(dir, project.slug, 'p01');
   const before = (await readState(dir)).rev;
-  const saved = await savePage(dir, project.slug, { ...page, title: '改过标题' }, { actor: 'test' });
+  const saved = await savePage(dir, project.slug, { ...page, title: 'Changed title' }, { actor: 'test' });
   assert.equal(saved.rev, before + 1);
   assert.ok(saved.ops.some((o) => o.op === 'page' && o.field === 'title'));
   const journal = await readJournal(dir);
   assert.equal(journal.slice(-1)[0].actor, 'test');
 });
 
-await test('没有改动时不推进 rev', async () => {
+await test('no changes do not advance rev', async () => {
   const page = await getPage(dir, 'test-book', 'p01');
   const before = (await readState(dir)).rev;
   const saved = await savePage(dir, 'test-book', page);
@@ -124,10 +124,10 @@ await test('没有改动时不推进 rev', async () => {
   assert.deepEqual(saved.ops, []);
 });
 
-await test('changes 按页聚合，ack 之后清空', async () => {
+await test('changes group by page and clear after ack', async () => {
   await ack(dir);
   const page = await getPage(dir, 'test-book', 'p01');
-  await savePage(dir, 'test-book', { ...page, note: '加一句备注' });
+  await savePage(dir, 'test-book', { ...page, note: 'Added a note' });
   const diff = await changes(dir);
   assert.equal(diff.pages.length, 1);
   assert.equal(diff.pages[0].page, 'p01');
@@ -137,21 +137,21 @@ await test('changes 按页聚合，ack 之后清空', async () => {
   assert.equal(after.pages.length, 0);
 });
 
-await test('配置写入是深合并且不丢其它键', async () => {
+await test('config writes deep-merge without dropping other keys', async () => {
   const saved = await writeConfig(configDir, { defaults: { ckpt: 'x.safetensors' } });
   assert.equal(saved.defaults.ckpt, 'x.safetensors');
-  // 出图参数现在全在 params 里，defaults 只剩页面级默认值
+  // Generation params now all live in params; defaults only holds page-level defaults
   assert.deepEqual(saved.defaults.canvas, [768, 1280]);
   assert.equal(typeof saved.params, 'object');
   assert.equal(typeof saved.comfy.url, 'string');
 });
 
-// ---------------------------------------------------------------- 汇总
+// ---------------------------------------------------------------- Summary
 
 await rm(dir, { recursive: true, force: true });
 await rm(configDir, { recursive: true, force: true });
 
-console.log(`\n${passed} 通过，${failures.length} 失败`);
+console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   for (const { name, err } of failures) console.error(`- ${name}: ${err.stack || err.message}`);
   process.exitCode = 1;

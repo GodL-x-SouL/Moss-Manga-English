@@ -1,22 +1,22 @@
-/* MOSS 漫画工坊 · 界面主题
-   一层中性底 + 一个主色（主操作/选中）+ 一个辅助色（徽章/次要动作/提醒）。
-   所有颜色都走变量；[data-theme="dark"] 只换一组值。
-   旧名字（--ink/--paper/--grey/--mid/--dim）保留成别名，老规则不用逐个改。 */
+/* MOSS Manga Studio - UI theme
+   A neutral base + one primary color (main action / selection) + one accent (badges / secondary actions / hints).
+   All colors go through variables; [data-theme="dark"] just swaps one set of values.
+   Old names (--ink/--paper/--grey/--mid/--dim) remain as aliases, so old rules need no edits. */
 
 :root {
-  /* 主色 · 红 */
+  /* Primary - red */
   --brand: #dc2626;
   --brand-hover: #b91c1c;
   --brand-soft: #fee2e2;
   --brand-ink: #ffffff;
 
-  /* 辅助色 · 琥珀 */
+  /* Accent - amber */
   --accent: #f59e0b;
   --accent-hover: #b45309;
   --accent-soft: #fef3c7;
   --accent-ink: #ffffff;
 
-  /* 中性层 */
+  /* Neutrals */
   --bg: #f6f7f9;
   --surface: #ffffff;
   --surface-2: #f1f2f5;
@@ -26,22 +26,22 @@
   --muted: #6c7280;
   --faint: #aab0bb;
 
-  /* 语义色 */
+  /* Semantic colors */
   --warn: #b45309;
   --danger: #b91c1c;
   --ok: #15803d;
 
-  /* 稿纸：画布里的页面永远是白的，夜里也一样 */
+  /* Paper: pages on the canvas are always white, even in dark mode */
   --page: #ffffff;
   --canvas-ink: #1b1d23;
 
-  /* 形状 */
+  /* Shapes */
   --radius: 6px;
   --radius-sm: 4px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
   --shadow-pop: 0 8px 24px rgba(16, 24, 40, 0.12);
 
-  /* 旧名字 */
+  /* Old names */
   --ink: var(--text);
   --paper: var(--surface);
   --grey: var(--surface-2);
@@ -58,7 +58,7 @@
   --sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
 }
 
-/* 黑夜模式：只换值，结构不动；画布里的稿纸仍是白的 */
+/* Dark mode: values only, structure unchanged; canvas paper stays white */
 [data-theme="dark"] {
   color-scheme: dark;
   --brand: #ef4444;
@@ -120,7 +120,7 @@ a { color: inherit; }
 .grow { flex: 1; min-width: 0; }
 .center { display: grid; place-items: center; }
 
-/* ---------------------------------------------------------------- 顶栏 */
+/* ---------------------------------------------------------------- Top bar */
 
 .topbar {
   height: var(--topbar-h);
@@ -159,7 +159,7 @@ a { color: inherit; }
 }
 .crumb b { color: var(--ink); font-weight: 600; }
 
-/* ---------------------------------------------------------------- 控件 */
+/* ---------------------------------------------------------------- Controls */
 
 .btn {
   border: 1px solid var(--edge);
@@ -236,7 +236,7 @@ a { color: inherit; }
 .chip.ghost { border-color: var(--line); color: var(--mid); }
 .chip.ghost.on { border-color: var(--brand); color: var(--brand-ink); background: var(--brand); }
 
-/* ---------------------------------------------------------------- 提示条 */
+/* ---------------------------------------------------------------- Notice bars */
 
 .banner {
   display: flex;
@@ -252,7 +252,7 @@ a { color: inherit; }
 .banner.warn { border-left-color: var(--warn); }
 .banner .btn { margin-left: auto; }
 
-/* ---------------------------------------------------------------- 项目列表 */
+/* ---------------------------------------------------------------- Project list */
 
 .page-scroll { height: calc(100vh - var(--topbar-h)); overflow: auto; }
 .container { max-width: 1180px; margin: 0 auto; padding: 26px 22px 60px; }
@@ -336,9 +336,9 @@ a { color: inherit; }
 }
 .empty-state b { display: block; color: var(--ink); margin-bottom: 6px; font-size: 14px; }
 
-/* ---------------------------------------------------------------- 编辑器骨架 */
+/* ---------------------------------------------------------------- Editor layout */
 
-/* 四列：页序 / 工作台（可收起） / 画布 / 属性 */
+/* Four columns: pages / workbench (collapsible) / canvas / properties */
 .editor {
   display: grid;
   grid-template-columns: var(--rail-w) auto 1fr var(--panel-w);
@@ -346,7 +346,7 @@ a { color: inherit; }
   min-height: 0;
 }
 
-/* 左侧页列表 */
+/* Left page list */
 .rail {
   border-right: 1px solid var(--edge);
   display: flex;
@@ -401,11 +401,14 @@ a { color: inherit; }
 .pg.on { border-color: color-mix(in srgb, var(--brand) 40%, transparent); background: var(--brand-soft); }
 .pg.on::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--brand); border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .pg.on .n { color: var(--brand); font-weight: 700; }
-.rail-foot { border-top: 1px solid var(--line); padding: 8px; display: flex; gap: 6px; }
+.rail-foot { border-top: 1px solid var(--line); padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+/* The rail is only 104-132px wide: stack the actions and let them fill the width,
+   otherwise the first button shrinks and its nowrap label spills over the second one. */
+.rail-foot .btn { flex: 0 0 auto; width: 100%; padding: 3px 5px; font-size: 10px; letter-spacing: 0; }
 
-/* 中间画布区 */
+/* Center canvas area */
 .work { display: flex; flex-direction: column; min-width: 0; min-height: 0; position: relative; }
-/* 画布让出左侧工作台后变窄，工具排不下就整排换行，别把字挤成一团 */
+/* When the workbench takes space, the canvas narrows; wrap whole tool rows rather than squeezing text */
 .work-head {
   min-height: 34px;
   display: flex;
@@ -419,11 +422,11 @@ a { color: inherit; }
 .work-head .title { font-size: 12px; font-weight: 600; }
 .work-head .meta { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.12em; color: var(--mid); white-space: nowrap; }
 .work-head .input { min-width: 90px; }
-/* 工具分组：挤不下时整组换行，动作组永远靠右 */
+/* Tool groups: wrap whole groups when cramped; actions always stay on the right */
 .work-head .head-group { display: flex; align-items: center; gap: 8px; flex: none; }
 .work-head .head-group.actions { margin-left: auto; gap: 6px; }
 
-/* 「视图」：不是按钮，是一行小字，鼠标移上去才展开面板 */
+/* "View": not a button but a small label that expands on hover */
 .view-menu { position: relative; display: flex; align-items: center; }
 .view-trigger {
   display: inline-flex;
@@ -467,7 +470,7 @@ a { color: inherit; }
 .head-pop input[type="range"] { flex: 1; min-width: 0; }
 .head-pop .mono.small { flex: none; color: var(--mid); }
 
-/* 修图弹窗：上面工具栏，中间原图 + 涂鸦层，下面提示词 */
+/* Edit modal: toolbar on top, source image + scribble layer in the middle, prompt below */
 .modal.edit-modal { width: min(940px, 100%); }
 .edit-modal .body { gap: 10px; }
 .edit-tools {
@@ -480,7 +483,7 @@ a { color: inherit; }
 }
 .edit-canvas {
   position: relative;
-  justify-self: center; /* 网格子项默认会被拉满，图就偏左了 */
+  justify-self: center; /* Grid children stretch by default, which offsets the image to the left */
   align-self: center;
   width: fit-content;
   line-height: 0;
@@ -522,7 +525,7 @@ a { color: inherit; }
   background: none;
   cursor: pointer;
 }
-/* 修图弹窗顶部的一句话说明 */
+/* One-line help text at the top of the edit modal */
 .edit-tip,
 .modal-tip {
   display: flex;
@@ -542,7 +545,7 @@ a { color: inherit; }
 }
 .edit-foot .textarea { flex: 1; min-width: 0; }
 
-/* ---- 角色表弹窗：基础外貌（红）与变种（琥珀）分块 ---- */
+/* ---- Characters modal: base appearance (red) and variants (amber) in separate blocks ---- */
 .cast-list { display: flex; flex-direction: column; gap: 14px; }
 
 .cast-card {
@@ -616,7 +619,7 @@ a { color: inherit; }
 .cast-variant:hover { border-color: var(--faint); }
 .cast-block .textarea, .cast-block .input { background: var(--surface); }
 
-/* 画布视口：画布本身滚动，浮层挂在这一层上，不会被工具栏高度影响 */
+/* Canvas viewport: the canvas scrolls itself; overlays attach here so toolbar height does not affect them */
 .stage-wrap {
   position: relative;
   flex: 1;
@@ -648,7 +651,7 @@ a { color: inherit; }
 }
 .page-frame svg { display: block; width: 100%; height: 100%; }
 
-/* 画布内元素 */
+/* Elements inside the canvas */
 .pn-box { fill: rgba(255,255,255,0.72); stroke: var(--ink); stroke-width: 3.5; cursor: move; }
 .pn-box.bleed { stroke-dasharray: 6 4; fill: rgba(255,255,255,0.45); }
 .pn-box.overlay { fill: none; stroke-opacity: 0.85; }
@@ -666,7 +669,7 @@ a { color: inherit; }
 
 .canvas-empty { color: var(--mid); font-size: 12px; text-align: center; padding: 60px; }
 
-/* ---------------------------------------------------------------- 左侧工作台（提示词 / 历史 / 变更） */
+/* ---------------------------------------------------------------- Left workbench (Prompt / History / Changes) */
 
 .wb {
   width: var(--wb-w);
@@ -711,11 +714,11 @@ a { color: inherit; }
   text-overflow: ellipsis;
 }
 
-/* 竖长版面：提示词给一个上限，别把下面的「校验」顶出屏幕 */
+/* Tall layout: cap the prompt box so "Validation" below is not pushed off screen */
 .wb .prompt-box { max-height: 46vh; }
 .wb .history-strip > .version { width: calc(50% - 5px); }
 
-/* 收起：只剩一条竖排页签 */
+/* Collapsed: only a vertical tab strip remains */
 .wb.collapsed { width: 30px; }
 .wb-expand {
   flex: none;
@@ -846,7 +849,7 @@ a { color: inherit; }
 .version .vmeta b { color: var(--ink); display: block; font-size: 9.5px; }
 
 
-/* ---------------------------------------------------------------- 聊天 */
+/* ---------------------------------------------------------------- Chat */
 
 .chat {
   border-left: 1px solid var(--edge);
@@ -942,7 +945,7 @@ a { color: inherit; }
 .composer textarea:focus { border-color: var(--brand); outline: 3px solid var(--brand-soft); outline-offset: 0; }
 .composer .bar { display: flex; align-items: center; gap: 6px; margin-top: 7px; }
 
-/* ---------------------------------------------------------------- 设置页 */
+/* ---------------------------------------------------------------- Settings page */
 
 .settings-grid { display: grid; grid-template-columns: 1fr; gap: 22px; max-width: 760px; }
 .panel-box { border: 1px solid var(--edge); }
@@ -969,7 +972,7 @@ a { color: inherit; }
 .status.ok { border-color: var(--ok); color: var(--ok); }
 .status.bad { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
 
-/* ---------------------------------------------------------------- 弹层 */
+/* ---------------------------------------------------------------- Popovers */
 
 .modal-mask {
   position: fixed; inset: 0; background: rgba(0,0,0,0.35);
@@ -1035,13 +1038,13 @@ a { color: inherit; }
   .fab { right: calc(var(--chat-w) + 12px); }
 }
 @media (max-width: 900px) {
-  /* 窄到这一步就只留画布：工作台收起、属性面板让位 */
+  /* At this width, only the canvas remains: workbench collapses and the properties panel yields */
   .editor { grid-template-columns: 96px 1fr; }
   .wb { display: none; }
   .chat { display: none; }
 }
 
-/* ---------------------------------------------------------------- 右侧属性面板 */
+/* ---------------------------------------------------------------- Right properties panel */
 
 .inspect {
   border-left: 1px solid var(--edge);
@@ -1072,7 +1075,7 @@ a { color: inherit; }
 }
 .inspect .divider { height: 1px; background: var(--line); margin: 4px 0 10px; }
 
-/* 右栏「高级选项」：meta / caption / tags / palette 折叠在这里，默认收起 */
+/* Right panel "Advanced": meta / caption / tags / palette are folded here, closed by default */
 .adv {
   border-top: 1px solid var(--line);
   margin-top: 2px;
@@ -1142,11 +1145,11 @@ a { color: inherit; }
 }
 .rowitem:hover { border-left-color: var(--ink); background: var(--grey); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 设置弹窗：按工作流占位符生成的参数网格 */
+/* Settings modal: parameter grid generated from workflow placeholders */
 .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
 .param-grid .full { grid-column: 1 / -1; }
 .panel-box label .mono { color: var(--mid); font-size: 9px; letter-spacing: 0; margin-left: 4px; }
-/* 画布 item：带标签的半透明框 */
+/* Canvas item: translucent labeled box */
 .item-box { fill: rgba(120,120,120,0.06); stroke: var(--ink); stroke-width: 3; cursor: move; }
 
 
@@ -1169,7 +1172,7 @@ a { color: inherit; }
 .item-text { fill: var(--ink); pointer-events: none; user-select: none; }
 .handle { fill: var(--paper); stroke: var(--ink); stroke-width: 2; }
 
-/* palette 颜色选择器 */
+/* Palette color picker */
 .swatch { position: relative; display: inline-flex; }
 .swatch input[type="color"] {
   width: 36px;
@@ -1193,7 +1196,7 @@ a { color: inherit; }
   cursor: pointer;
 }
 
-/* 画布右上角：布局信息开关 + 视图（hover 展开） */
+/* Canvas top right: layout-info toggle + View (hover to expand) */
 .canvas-tools {
   position: absolute;
   right: 14px;
@@ -1222,9 +1225,9 @@ a { color: inherit; }
 .canvas-toggle:hover { color: var(--ink); border-bottom-color: var(--ink); }
 .canvas-toggle.off { color: var(--ink); border-bottom-color: var(--ink); }
 
-/* 画布右下角：加格子 */
+/* Canvas bottom right: add item */
 .canvas-ctrl { position: absolute; display: flex; gap: 6px; z-index: 6; align-items: center; }
-.canvas-ctrl.bottom { right: 14px; bottom: 16px; }
+.canvas-ctrl.bottom { right: 14px; bottom: 16px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 28px); }
 .canvas-ctrl.bottom .btn {
   box-shadow: var(--shadow);
   display: inline-flex;
@@ -1234,7 +1237,7 @@ a { color: inherit; }
 .canvas-ctrl.bottom .btn .plus { flex: none; opacity: 0.75; }
 .canvas-ctrl.bottom .btn:hover .plus { opacity: 1; }
 
-/* 画布左下角：快捷键提示 */
+/* Canvas bottom left: shortcut hints */
 .canvas-hint {
   position: absolute;
   left: 14px;
@@ -1260,18 +1263,26 @@ a { color: inherit; }
   margin-right: 2px;
   color: var(--mid);
 }
+/* Narrow canvas: lift the hints above the add-item toolbar instead of letting the two overlap */
+@media (max-width: 1250px) {
+  .canvas-hint { bottom: 64px; }
+  .canvas-ctrl.bottom .btn { padding: 3px 6px; font-size: 10px; gap: 3px; }
+}
+@media (max-width: 700px) {
+  .canvas-hint { display: none; }
+}
 .icon-btn.on { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
 
 /* ================================================================
-   主题：常规工具界面（主色红 / 辅助色琥珀）
-   上面那些规则管结构，这一段只管“长相”：圆角、描边、字重、阴影。
-   黑夜模式只换 :root 下的一组变量，这里不需要再来一套。
+   Theme: a standard tool UI (primary red / accent amber)
+   The rules above handle structure; this section only handles looks: radii, borders, weights, shadows.
+   Dark mode only swaps one set of variables under :root; no second set is needed here.
    ================================================================ */
 
-/* ---- 全局 ---- */
+/* ---- Global ---- */
 body { background: var(--bg); }
 
-/* ---- 顶栏 ---- */
+/* ---- Top bar ---- */
 .topbar { background: var(--surface); border-bottom: 1px solid var(--line); }
 .brand {
   font-family: var(--sans);
@@ -1291,7 +1302,7 @@ body { background: var(--bg); }
 }
 .crumb { font-size: 12px; }
 
-/* ---- 按钮 ---- */
+/* ---- Buttons ---- */
 .btn {
   border-radius: var(--radius-sm);
   border-color: var(--line);
@@ -1306,7 +1317,7 @@ body { background: var(--bg); }
 .btn:disabled:hover { background: var(--surface); color: var(--text); border-color: var(--line); }
 .icon-btn { border-radius: var(--radius-sm); border-color: var(--line); }
 
-/* ---- 表单 ---- */
+/* ---- Forms ---- */
 .input, .select, .textarea {
   border-radius: var(--radius-sm);
   border-color: var(--line);
@@ -1345,7 +1356,7 @@ body { background: var(--bg); }
 }
 .chip.ghost { border-color: var(--line); }
 
-/* ---- 页序栏 ---- */
+/* ---- Page rail ---- */
 .rail { border-right: 1px solid var(--line); }
 .rail-head, .inspect-head, .chat-head, .wb-foot {
   font-family: var(--sans);
@@ -1359,7 +1370,7 @@ body { background: var(--bg); }
   background-image: repeating-linear-gradient(0deg, var(--line) 0 4px, transparent 4px 8px);
 }
 
-/* ---- 工作台 ---- */
+/* ---- Workbench ---- */
 .wb { border-right: 1px solid var(--line); }
 .wb-head { border-bottom: 1px solid var(--line); }
 .tab {
@@ -1394,7 +1405,7 @@ body { background: var(--bg); }
 .version img { background: var(--surface-2); }
 .warn-list .code { font-size: 10px; }
 
-/* ---- 画布 ---- */
+/* ---- Canvas ---- */
 .work-head { background: var(--surface); }
 .work-head .meta { font-size: 10.5px; letter-spacing: 0; }
 .stage {
@@ -1408,14 +1419,14 @@ body { background: var(--bg); }
   border-radius: 4px;
   box-shadow: 0 10px 30px rgba(16, 24, 40, 0.10);
 }
-/* 画布里的稿子永远是白纸黑线，夜里也一样 */
+/* Artwork on the canvas is always black on white, even in dark mode */
 .pn-box, .bub-shape, .item-box, .handle, .item-tag, .guide { stroke: var(--canvas-ink); }
 .bub-shape, .handle { fill: var(--page); }
 .bub-text, .item-text { fill: var(--canvas-ink); }
 .item-tag { stroke: var(--page); }
 .pn-index { fill: var(--muted); }
 
-/* ---- 画布浮层 ---- */
+/* ---- Canvas overlays ---- */
 .canvas-tools {
   border-radius: 999px;
   border-color: var(--line);
@@ -1430,7 +1441,7 @@ body { background: var(--bg); }
 .canvas-hint .k { border-radius: 3px; border-color: var(--line); background: var(--surface); }
 .head-pop { border-radius: var(--radius); border-color: var(--line); }
 
-/* ---- 右栏 ---- */
+/* ---- Right panel ---- */
 .inspect { border-left: 1px solid var(--line); }
 .inspect-body { padding: 14px; }
 .rowitem {
@@ -1442,7 +1453,7 @@ body { background: var(--bg); }
 .adv > summary:hover { background: transparent; color: var(--text); }
 .adv .adv-badge { border-radius: 999px; border-color: transparent; background: var(--accent-soft); color: var(--accent-hover); }
 
-/* ---- 列表页 / 卡片 ---- */
+/* ---- List pages / cards ---- */
 .card { border-radius: var(--radius); border-color: var(--line); }
 .card .cover { border-bottom: 1px solid var(--line); }
 .card .cover {
@@ -1453,7 +1464,7 @@ body { background: var(--bg); }
 .card .meta .sub { letter-spacing: 0; }
 .empty-state { border-radius: var(--radius); }
 
-/* ---- 弹窗 / 提示 ---- */
+/* ---- Modals / toasts ---- */
 .modal { border-radius: var(--radius); border-color: var(--line); }
 .modal > header { border-bottom: 1px solid var(--line); }
 .modal > footer { border-top: 1px solid var(--line); }
@@ -1464,11 +1475,11 @@ body { background: var(--bg); }
 .fab button { border-radius: 999px; border-color: var(--line); background: var(--surface); }
 .swatch input[type="color"] { border-radius: var(--radius-sm); border-color: var(--line); }
 
-/* 顶栏的浅色 / 夜间开关 */
+/* Top bar light / dark toggle */
 .theme-toggle { width: 28px; height: 28px; border-radius: 999px; border-color: var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
 .theme-toggle:hover { color: var(--brand); border-color: var(--brand); background: var(--brand-soft); }
 
-/* 字重微调：等宽字只留给数字/代码/键位，其余标签一律系统字 */
+/* Font weight tweaks: monospace only for numbers / code / keycaps; all other labels use the system font */
 .adv > summary { font-family: var(--sans); font-size: 11.5px; letter-spacing: 0; text-transform: none; }
 .adv .adv-note { font-size: 10.5px; }
 .wb-vtab { font-family: var(--sans); font-size: 11px; letter-spacing: 0.1em; }
@@ -1479,7 +1490,7 @@ body { background: var(--bg); }
 .section-title .count { font-family: var(--sans); }
 .wb-foot { font-size: 10.5px; letter-spacing: 0; }
 
-/* ---------------------------------------------------------------- 生成队列浮窗 */
+/* ---------------------------------------------------------------- Generation queue dock */
 
 .task-dock {
   position: fixed;
@@ -1626,7 +1637,7 @@ body { background: var(--bg); }
 }
 @keyframes task-spin { to { transform: rotate(360deg); } }
 
-/* 导出弹窗：一个表单——选页码、选方式、（PDF 才要）密码、确认 */
+/* Export modal: one form -- page range, format, password (PDF only), confirm */
 .export-range { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .export-modal .body { gap: 14px; }
 .seg {

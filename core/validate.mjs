@@ -1,5 +1,5 @@
-// 校验：把《JSON Layout》第七节的检查清单变成代码。
-// level=error 阻止生成，level=warn 只提醒。
+// Validation: turns the checklist in section 7 of the MOSS Layout document into code.
+// level=error blocks generation; level=warn only reports a warning.
 
 import { pageSize } from './manga-doc.mjs';
 import { itemType, typeOption } from '../config/manga.mjs';
@@ -17,38 +17,38 @@ export function validatePage(page, doc) {
   const add = (level, code, message, target) => out.push({ level, code, message, target });
 
   if (size.width % 16 !== 0 || size.height % 16 !== 0) {
-    add('error', 'size.grid', `画布尺寸必须是 16 的倍数，当前 ${size.width}×${size.height}`);
+    add('error', 'size.grid', `Canvas dimensions must be multiples of 16; current size is ${size.width}×${size.height}`);
   }
 
   const items = page.items || [];
-  if (!items.length) add('error', 'page.empty', '这一页还没有任何内容');
+  if (!items.length) add('error', 'page.empty', 'This page has no content yet');
 
   items.forEach((item, i) => {
-    const name = `第 ${i + 1} 项`;
+    const name = `Item ${i + 1}`;
     if (!itemType(item.type)) {
-      add('error', 'item.type', `${name} 的 type「${item.type}」不认识`, item.id);
+      add('error', 'item.type', `${name} has an unrecognized type "${item.type}"`, item.id);
       return;
     }
 
     const [x1, y1, x2, y2] = item.bbox;
-    // 文字项的框可以很小（拟声词、名牌），不对它做尺寸校验
+    // Text items may have very small boxes (sound effects, name plates); don't size-check them
     const isText = item.type === 'bubble' || (item.type === 'native' && item.label === 'text');
     if (!isText && (x2 - x1 < MIN_SIDE || y2 - y1 < MIN_SIDE)) {
-      add('warn', 'item.tiny', `${name} 太小（${Math.round(x2 - x1)}×${Math.round(y2 - y1)}），模型可能画不出内容`, item.id);
+      add('warn', 'item.tiny', `${name} is too small (${Math.round(x2 - x1)}×${Math.round(y2 - y1)}); the model may not be able to draw any content`, item.id);
     }
 
     if (item.type === 'panel') {
       const shape = typeOption('panel', 'shape', item.shape);
       if (!shape?.bleed && (x1 < 0 || y1 < 0 || x2 > size.width || y2 > size.height)) {
-        add('warn', 'panel.out', `${name} 超出画布，内容可能被裁掉`, item.id);
+        add('warn', 'panel.out', `${name} extends beyond the canvas; content may be cropped`, item.id);
       }
       if (!item.desc?.trim() && !item.caption?.trim())
-        add('warn', 'panel.blank', `${name} 没写画面描述，只会画出一个空框`, item.id);
-      if (!shape) add('warn', 'panel.shape', `${name} 的形状「${item.shape}」不认识`, item.id);
+        add('warn', 'panel.blank', `${name} has no scene description; only an empty frame will be drawn`, item.id);
+      if (!shape) add('warn', 'panel.shape', `${name} has an unrecognized shape "${item.shape}"`, item.id);
     }
 
     if (item.type === 'native') {
-      if (!item.caption?.trim()) add('warn', 'native.blank', `${name} 是原生 item 但没有 caption`, item.id);
+      if (!item.caption?.trim()) add('warn', 'native.blank', `${name} is a native item but has no caption`, item.id);
     }
   });
 
@@ -58,40 +58,40 @@ export function validatePage(page, doc) {
 
 function checkDocShape(doc, add) {
   for (const key of Object.keys(doc)) {
-    if (!ALLOWED_TOP.has(key)) add('error', 'doc.key', `顶层多出了字段「${key}」，模型会解析失败`);
+    if (!ALLOWED_TOP.has(key)) add('error', 'doc.key', `Unexpected top-level field "${key}"; the model will fail to parse it`);
   }
   for (const key of Object.keys(doc.summary || {})) {
-    if (!ALLOWED_SUMMARY.has(key)) add('error', 'doc.summary.key', `summary 多出了字段「${key}」`);
+    if (!ALLOWED_SUMMARY.has(key)) add('error', 'doc.summary.key', `Unexpected field "${key}" in summary`);
   }
-  if (!doc.summary?.caption?.trim()) add('error', 'doc.caption', 'summary.caption 为空');
-  if (doc.bbox_coord_space !== 'abs_centralized') add('error', 'doc.coord', 'bbox_coord_space 必须是 abs_centralized');
-  if (doc.bbox_format !== 'yxyx') add('error', 'doc.format', 'bbox_format 必须是 yxyx');
+  if (!doc.summary?.caption?.trim()) add('error', 'doc.caption', 'summary.caption is empty');
+  if (doc.bbox_coord_space !== 'abs_centralized') add('error', 'doc.coord', 'bbox_coord_space must be abs_centralized');
+  if (doc.bbox_format !== 'yxyx') add('error', 'doc.format', 'bbox_format must be yxyx');
   if (!Array.isArray(doc.items) || doc.items.length === 0) {
-    add('error', 'doc.items', 'items 不能为空');
+    add('error', 'doc.items', 'items cannot be empty');
     return;
   }
   doc.items.forEach((item, i) => {
     for (const key of Object.keys(item)) {
-      if (!ALLOWED_ITEM.has(key)) add('error', 'doc.item.key', `items[${i}] 多出了字段「${key}」`);
-      if (FORBIDDEN.includes(key)) add('error', 'doc.item.forbidden', `items[${i}] 出现禁用字段「${key}」`);
+      if (!ALLOWED_ITEM.has(key)) add('error', 'doc.item.key', `Unexpected field "${key}" in items[${i}]`);
+      if (FORBIDDEN.includes(key)) add('error', 'doc.item.forbidden', `Forbidden field "${key}" found in items[${i}]`);
     }
     if (!['object', 'character', 'text'].includes(item.label)) {
-      add('error', 'doc.item.label', `items[${i}].label「${item.label}」非法`);
+      add('error', 'doc.item.label', `Invalid label "${item.label}" at items[${i}].label`);
     }
     if (!Array.isArray(item.bbox) || item.bbox.length !== 4 || item.bbox.some((v) => !Number.isInteger(v))) {
-      add('error', 'doc.item.bbox', `items[${i}].bbox 必须是四个整数`);
+      add('error', 'doc.item.bbox', `items[${i}].bbox must be four integers`);
     } else if (!(item.bbox[0] < item.bbox[2] && item.bbox[1] < item.bbox[3])) {
-      add('error', 'doc.item.bbox.order', `items[${i}].bbox 的 y_min<y_max 且 x_min<x_max 不成立`);
+      add('error', 'doc.item.bbox.order', `items[${i}].bbox must satisfy y_min<y_max and x_min<x_max`);
     }
-    if (item.label === 'text' && !item.text) add('error', 'doc.item.text', `items[${i}] 是文字项但缺少 text`);
+    if (item.label === 'text' && !item.text) add('error', 'doc.item.text', `items[${i}] is a text item but is missing text`);
     if (item.tags !== undefined && (!Array.isArray(item.tags) || item.tags.some((t) => typeof t !== 'string'))) {
-      add('error', 'doc.item.tags', `items[${i}].tags 必须是字符串数组`);
+      add('error', 'doc.item.tags', `items[${i}].tags must be an array of strings`);
     }
     if (item.palette !== undefined) {
       const bad = !Array.isArray(item.palette) || item.palette.some((c) => !/^#[0-9A-F]{6}$/i.test(String(c)));
-      if (bad) add('error', 'doc.item.palette', `items[${i}].palette 必须是 #RRGGBB 数组`);
+      if (bad) add('error', 'doc.item.palette', `items[${i}].palette must be an array of #RRGGBB strings`);
     }
-    if (!item.caption?.trim()) add('error', 'doc.item.caption', `items[${i}].caption 为空`);
+    if (!item.caption?.trim()) add('error', 'doc.item.caption', `items[${i}].caption is empty`);
   });
 }
 

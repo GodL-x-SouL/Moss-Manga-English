@@ -1,5 +1,5 @@
-// 前端公共层：Preact + htm + 一个极简 fetch 封装和 SSE 客户端。
-// 刻意不做状态管理库：跨组件共享的数据都由页面根组件持有，往下传 props。
+// Frontend shared layer: Preact + htm + a minimal fetch wrapper and SSE client.
+// No state library on purpose: shared data is held by the page root and passed down as props.
 
 import { h, render } from 'preact';
 import { useState, useEffect, useRef, useCallback, useMemo } from 'preact/hooks';
@@ -10,7 +10,7 @@ export { h, render, useState, useEffect, useRef, useCallback, useMemo };
 
 export const cls = (...parts) => parts.filter(Boolean).join(' ');
 
-/** 统一 API 调用：非 2xx 抛出带 message 的错误 */
+/** Unified API call: throws an error with the server message on non-2xx */
 export async function api(path, { method = 'GET', body, headers } = {}) {
   const res = await fetch(path, {
     method,
@@ -25,7 +25,7 @@ export async function api(path, { method = 'GET', body, headers } = {}) {
     data = text;
   }
   if (!res.ok) {
-    const err = new Error(data?.error || `请求失败（${res.status}）`);
+    const err = new Error(data?.error || `Request failed (${res.status})`);
     err.status = res.status;
     err.data = data;
     throw err;
@@ -39,8 +39,8 @@ export const apiPut = (path, body) => api(path, { method: 'PUT', body });
 export const apiDelete = (path) => api(path, { method: 'DELETE' });
 
 /**
- * POST 一条消息并按 SSE 格式逐条回调。
- * 用 fetch 而不是 EventSource，因为需要 POST + 请求体。
+ * POST a message and invoke a callback for each SSE event.
+ * Uses fetch instead of EventSource because we need POST + a body.
  */
 export async function streamPost(path, body, onEvent, signal) {
   const res = await fetch(path, {
@@ -51,11 +51,11 @@ export async function streamPost(path, body, onEvent, signal) {
   });
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => '');
-    let message = `请求失败（${res.status}）`;
+    let message = `Request failed (${res.status})`;
     try {
       message = JSON.parse(text).error || message;
     } catch {
-      /* 非 JSON 响应 */
+      /* Non-JSON response */
     }
     throw new Error(message);
   }
@@ -88,7 +88,7 @@ export async function streamPost(path, body, onEvent, signal) {
   }
 }
 
-/** 哈希路由：#/projects、#/p/<projectId>/p/<pageId>、#/settings */export function parseRoute(hash = window.location.hash) {
+/** Hash routes: #/projects, #/p/<projectId>/p/<pageId>, #/settings */export function parseRoute(hash = window.location.hash) {
   const path = (hash || '').replace(/^#/, '') || '/';
   const parts = path.split('/').filter(Boolean);
   if (!parts.length) return { name: 'projects', params: {} };
@@ -130,7 +130,7 @@ export function useLoad(loader, deps = []) {
   return { ...state, reload: () => setTick((t) => t + 1) };
 }
 
-/** 输入防抖 */
+/** Debounce input */
 export function useDebounced(value, delay = 400) {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -148,8 +148,8 @@ export function formatTime(iso) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-// ---------------------------------------------------------------- 极简全局状态
-// 只放「顶栏要显示什么」这类跨页面的少量数据，业务数据仍然由各页面自己持有。
+// ---------------------------------------------------------------- Minimal global state
+// Only holds a little cross-page data (e.g. what the top bar shows); business data stays with each page.
 
 export const app = { settings: null, project: null, page: null };
 const appListeners = new Set();
@@ -169,7 +169,7 @@ export function useApp() {
   return app;
 }
 
-// ---------------------------------------------------------------- 全局提示
+// ---------------------------------------------------------------- Global toasts
 
 const toastItems = [];
 const toastListeners = new Set();

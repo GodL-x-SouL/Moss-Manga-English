@@ -1,9 +1,9 @@
-// 把前端依赖抓到本地，之后断网也能跑。
+// Fetch front-end dependencies locally so it also works offline.
 //   node tools/vendor.mjs
-// preact / preact-hooks / htm 抓的是 unpkg 上的纯 ESM 构建，并把 hooks 里对裸模块名
-// "preact" 的引用改成同目录相对路径，保证共用同一个 preact 实例。
-// jsPDF 抓的是自包含的 UMD 包（它的 ESM 构建会 import @babel/runtime / fflate / fast-png，
-// 没有打包器接不住），页面里按需用 <script> 懒加载。
+// preact / preact-hooks / htm: fetch the pure ESM builds from unpkg, and rewrite the bare module name
+// "preact" in hooks to a relative path in the same directory, so they share a single preact instance.
+// jsPDF: fetch the self-contained UMD bundle (its ESM build imports @babel/runtime / fflate / fast-png,
+// which cannot work without a bundler); the page lazy-loads it with <script> when needed.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -27,10 +27,10 @@ const FILES = [
     rewrite: [],
   },
   {
-    // 只有导出 PDF 时才加载，410KB 不影响首屏
+    // Only loaded when exporting PDF; 410KB does not affect first paint
     url: 'https://unpkg.com/jspdf@4.2.1/dist/jspdf.umd.min.js',
     out: 'jspdf.umd.min.js',
-    // .map 没跟着 vendor，留着只会在控制台报 404
+    // The .map was not vendored; leaving it only causes a 404 in the console
     rewrite: [[/^\/\/# sourceMappingURL=.*$/gm, '']],
   },
 ];
@@ -39,17 +39,17 @@ async function main() {
   await mkdir(OUT, { recursive: true });
   for (const file of FILES) {
     const res = await fetch(file.url);
-    if (!res.ok) throw new Error(`${file.url} 返回 ${res.status}`);
+    if (!res.ok) throw new Error(`${file.url} returned ${res.status}`);
     let code = await res.text();
     for (const [pattern, replacement] of file.rewrite) code = code.replace(pattern, replacement);
     await writeFile(join(OUT, file.out), code, 'utf8');
     console.log(`✓ ${file.out}  ${(code.length / 1024).toFixed(1)} KB`);
   }
-  console.log(`\n已写入 ${OUT}`);
-  console.log('重启服务后会自动改用本地依赖（index.html 的 importmap 由服务端注入）。');
+  console.log(`\nWrote to ${OUT}`);
+  console.log('After restarting the server it automatically uses the local dependencies (the index.html importmap is injected by the server).');
 }
 
 main().catch((err) => {
-  console.error('抓取失败：', err.message);
+  console.error('Fetch failed:', err.message);
   process.exit(1);
 });

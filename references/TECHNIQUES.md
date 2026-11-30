@@ -1,65 +1,65 @@
-# 漫画技巧
+# Manga Techniques
 
-**「怎么画才对」的全集**：分镜、版式、提示词写法、出错怎么救。
-格式与字段值查 `FORMAT.md`，命令查 `CLI.md`，成人向另读 `R18-MANGA.md`。
+**The complete guide to "how to draw it right"**: storyboarding, layout, how to write prompts, and how to rescue mistakes.
+For format and field values, see `FORMAT.md`; for commands, see `CLI.md`; for adult-oriented pages, also read `R18-MANGA.md`.
 
-整理自 MOSS 官方《漫画生成技巧》，按本项目的能力做了调整，并补进了实画踩过的坑。
-
----
-
-## 0. 一页的思考顺序
-
-按这个顺序想，别跳步。跳步的典型后果是「格子排好了但没剧情」或「剧情想清楚了但画不出来」。
-
-1. **这页推进什么**：一句剧情，必须有信息增量
-2. **分几格**：一大配两三小，别铺满方块（见 §7）
-3. **`scene` 写什么**：`<|background_setting|>` + `<|layout|>`（见 §3）
-4. **每格 `desc` 写什么**：三段分工，一格一件事（见 §4）
-5. **画出来不对**：先想「能不能加个格子钉住」，再想改词（见 §6、§14）
+Compiled from MOSS's official "Manga Generation Techniques," adjusted to this project's capabilities, and supplemented with lessons learned from real rendering.
 
 ---
 
-## 1. 尺寸
+## 0. How to Think Through a Page
 
-画布尺寸不固定，按用途挑；宽高都必须是 16 的倍数，换尺寸后坐标范围随之变化。
+Think in this order; don't skip steps. Skipping typically results in "panels laid out but no story" or "story figured out but it can't be drawn."
 
-| 用途               | 尺寸                        | 面积           | 说明                       |
-| ------------------ | --------------------------- | -------------- | -------------------------- |
-| 快速试稿、单格少字 | 768 × 1280                  | 约 1.0MP       | 出图快，小字容易糊         |
-| 常规连载页         | 1024 × 1536                 | 约 1.5MP       | 密排中文台词的起点         |
-| 文字密集页         | 1152 × 1920                 | 约 2.2MP       | 一页十几条对白、要小字清晰 |
-| 方图 / 横版        | 1024 × 1024 / 1536 × 1024 | 约 1.0 / 1.6MP | 单页插图、跨页             |
-
-**字越多、字号越小，越要往上加分辨率**——低分辨率下 `text` 那层会被 VAE 解码糊掉。
-四边留 8–16px 安全边，只有出血格向外越界。跨页时另开一页，不建议加长画布。
+1. **What this page advances**: one line of story that must add new information
+2. **How many panels**: one large with two or three small ones; don't fill the page with equal boxes (see §7)
+3. **What to write in `scene`**: `<|background_setting|>` + `<|layout|>` (see §3)
+4. **What to write in each panel's `desc`**: three-way division of labor, one thing per panel (see §4)
+5. **If the result is wrong**: first ask "can I pin it down with an extra item?", then think about changing words (see §6, §14)
 
 ---
 
-## 2. 阅读顺序与视线
+## 1. Canvas Size
 
-固定 **右 → 左、上 → 下**：同一横带内先右后左，再往下。这句话 summary 会自动写入，不用手写。
+Canvas size is not fixed; choose by purpose. Both width and height must be multiples of 16; changing the size changes the coordinate range accordingly.
 
-排版时按这个顺序安排视线落点：右上第一格 → 同一横带往左 → 下一带。
+| Use                              | Size                        | Area             | Notes                                          |
+| -------------------------------- | --------------------------- | ---------------- | ---------------------------------------------- |
+| Quick drafts, single panel with little text | 768 × 1280         | ~1.0MP           | Fast rendering, small text tends to blur        |
+| Regular serialized page          | 1024 × 1536                 | ~1.5MP           | Starting point for densely packed dialogue      |
+| Text-heavy page                  | 1152 × 1920                 | ~2.2MP           | A dozen or so lines per page; small text stays clear |
+| Square / landscape               | 1024 × 1024 / 1536 × 1024   | ~1.0 / 1.6MP     | Single-page illustration, spread                |
 
-**连续的两格优先上下排。**左右并排时模型有很高概率把先后画反，能用上下解决就别用左右。
+**The more text and the smaller the font, the higher you need to push the resolution**—at low resolution the `text` layer gets blurred by VAE decoding.
+Leave an 8–16px safe margin on all four sides; only bleed panels extend beyond it. For a spread, create a separate page; lengthening the canvas is not recommended.
 
 ---
 
-## 3. 页面提示词的结构（`scene`）
+## 2. Reading Order and Eye Flow
 
-`scene` 不是随手一段散文，而是**带结构标签的两段**。模型按标签读，缺一段等于没写。
+Fixed **right → left, top → bottom**: within the same horizontal band, right first then left, then move down. This line is written into the `summary` automatically; no need to write it by hand.
+
+Arrange the eye's landing points in this order: first panel at the top right → leftward within the same band → next band.
+
+**For consecutive panels, prefer stacking them vertically.** When placed side by side, the model has a high chance of reversing the order; if vertical stacking works, don't use side-by-side.
+
+---
+
+## 3. Structure of the Page Prompt (`scene`)
+
+`scene` is not a casual paragraph of prose but **two sections with structural tags**. The model reads by tags; missing one section is the same as not writing it.
 
 ```
 <|background_setting|>
-没有背景就直说：the whole page is plain white paper, no scenery, no walls, no floor.
-有背景就写地点、时间、光。
+If there is no background, state it explicitly: the whole page is plain white paper, no scenery, no walls, no floor.
+If there is a background, write the location, time, and light.
 <|/background_setting|>
 <|layout|>
-LAYOUT AND STORY: 每格一句话，只写「第几格、在页面什么位置、这一格是什么」。
+LAYOUT AND STORY: one sentence per panel; write only "which panel number, where on the page, and what this panel is".
 <|/layout|>
 ```
 
-角色表由编译器自动追加，**不要手写**：
+The Characters list is appended automatically by the compiler—**do not write it by hand**:
 
 ```
 <|character_list|>
@@ -69,19 +69,19 @@ CHARACTERS IN THIS PAGE (each one appears only inside its own box):
 <|/character_list|>
 ```
 
-要点：
+Key points:
 
-- `layout` **只写位置和内容**，一句话一格：`PANEL ONE is the large panel across the TOP of the page which showing multiple views of CHARACTER ONE.`
-  人物的姿势、衣服、表情**不在这里写**——那是 character 格子的事
-- 不写 `SETTING:` / `LAYOUT:` / `STORY:` 三段式前缀（旧写法，已弃用），也不写阅读顺序、不写「谁是谁」的备注
-- `summaryCaption` 留空。填了它，`layout`、角色表、text lock 全部失效
+- `layout` **only describes position and content**, one sentence per panel: `PANEL ONE is the large panel across the TOP of the page which showing multiple views of CHARACTER ONE.`
+  A character's pose, clothes, and expression are **not written here**—that belongs to the character item
+- Don't write the three-part prefixes `SETTING:` / `LAYOUT:` / `STORY:` (old style, deprecated), nor the reading order, nor notes like "who is who"
+- Leave `summaryCaption` empty. Filling it disables `layout`, the Characters list, and text lock entirely
 
-### 示例：一页两格，同格双视角
+### Example: One Page, Two Panels, Dual Viewpoints in One Panel
 
-`proj-m45jin` 第 3 页。整页没有背景，上面一格放两个视角，下面一格是侧视，男人的上半身破格压到上一格。
+`proj-m45jin` page 3. The whole page has no background; the top panel holds two viewpoints, the bottom panel is a side view, and the man's upper body breaks out into the panel above.
 
 ```jsonc
-// scene：两段标签，layout 里一格一句话
+// scene: two tagged sections, one sentence per panel in layout
 "scene": "<|background_setting|>no background at all — the whole page is plain
           white paper, no scenery, no walls, no floor.\n<|/background_setting|>\n
           <|layout|>\nLAYOUT AND STORY: PANEL ONE is the large panel across the TOP
@@ -89,7 +89,7 @@ CHARACTERS IN THIS PAGE (each one appears only inside its own box):
           the large panel across the BOTTOM of the page which showing a sex by
           CHARACTER ONE AND CHARACTER TWO.\n<|/layout|>"
 
-// 面板：只写位置 + 是什么，短、上 tag
+// panel: only position + what it is, short, lead with tags
 { "type": "panel", "id": "pn_split", "bbox": [8, 8, 888, 748],
   "desc": "PANEL ONE, top large panel, 1girl, multiple views, showing two states
            of CHARACTER - RIN" }
@@ -99,7 +99,7 @@ CHARACTERS IN THIS PAGE (each one appears only inside its own box):
            side view, full body, 1girl 1boy, nude, motion lines,
            plain white background. the character breaks out of the PANEL TWO." }
 
-// 人物：一个位置一个框。上一格的两个视角 = 两个框，不写 left / right
+// character: one box per position. The two viewpoints in the previous panel = two boxes; do not write left / right
 { "type": "character", "id": "ch_face", "ref": "rin", "bbox": [472, 84, 872, 624],
   "desc": "close-up shot, focus on her face, ahegao, sweat, heavy breathing" }
 
@@ -113,7 +113,7 @@ CHARACTERS IN THIS PAGE (each one appears only inside its own box):
   "desc": "in the PANEL TWO and broken out to the PANEL ONE" }
 ```
 
-编译后的 summary 长这样——角色表是编译器加的，自动带着 `<|character_list|>`：
+The compiled `summary` looks like this—the Characters list is added by the compiler, automatically including `<|character_list|>`:
 
 ```
 <|background_setting|>no background at all — …<|/background_setting|>
@@ -126,54 +126,54 @@ CHARACTERS IN THIS PAGE (each one appears only inside its own box):
 <|/character_list|>
 ```
 
-注意三件事：
+Note three things:
 
-1. 两个视角靠 `bbox` 分左右，desc 里**不写 left / right**
-2. 人物的 desc 可以短到 `in the PANEL TWO`——外貌在角色表里，姿势前面那个框已经给过
-3. 破格只写 `broken out to the PANEL ONE`，越界多少由 `bbox` 决定
+1. The two viewpoints are separated left/right by `bbox`; **do not write left / right** in the desc
+2. A character's desc can be as short as `in the PANEL TWO`—appearance is in the Characters list, and the pose was already given by the earlier box
+3. For breaking out, just write `broken out to the PANEL ONE`; how far it extends is determined by `bbox`
 
-### 黑白页：一个颜色词都别写
+### Black-and-White Pages: Don't Write a Single Color Word
 
-`style` 是 `mono` 时，`scene`、每格 `desc`、角色 `look` 里都不要出现颜色词，换成深／浅：
+When `style` is `mono`, no color words should appear in `scene`, any panel's `desc`, or a character's `look`; replace them with dark/light:
 
-| 别写 | 改成 |
-| --- | --- |
-| `red armband`、`gold buttons` | `dark armband`、`bright buttons` |
-| `golden afternoon light`、`warm sunset` | `strong backlight`、`steep shadows` |
-| `chestnut hair`、`blue eyes` | `dark hair`、`dark eyes` |
+| Don't write                          | Use instead                      |
+| ------------------------------------ | -------------------------------- |
+| `red armband`, `gold buttons`        | `dark armband`, `bright buttons` |
+| `golden afternoon light`, `warm sunset` | `strong backlight`, `steep shadows` |
+| `chestnut hair`, `blue eyes`         | `dark hair`, `dark eyes`         |
 
-`black ink`、`white lather` 这类是说明度的，留着。
-
----
-
-## 4. `desc` 三段分工
-
-一页出问题，九成是这三段写重了。
-
-| 写在 | 写什么 | 不要写 |
-| --- | --- | --- |
-| `panel.desc` | `PANEL n` + 方位 + **房间、道具、光、机位、danbooru tag** | 人物长相、衣服、表情（**特写格除外**：手、腕、皮肤这种没有 character 项的格子才写） |
-| `character.desc` | 一句：`CHARACTER ONE - SHION, inside PANEL ONE only, 姿势` | 外貌（在角色表里）、解释句（「这是她唯一一次出现」会被画出来） |
-| `bubble.desc` | 位置 + 谁说的：`in the TOP LEFT of PANEL ONE, SPOKEN BY CHARACTER TWO - TOUMA` | 不要重复气泡形状，`kind` 已经给了 |
-
-三条硬规矩：
-
-1. **同一个人只能在一处描述。**`panel.desc` 和 `character.desc` 各写一遍 → 模型画两份。
-   （实画里出现过「一格画成三个人」「画出两个灰西装男」，都是这个原因。）
-2. **文字里的方位必须和 `bbox` 一致。**desc 说 `at the LEFT`，bbox 就得在左半边。
-3. **人物 `bbox` 收紧到 150–300px 宽**，别占满整格。占太宽，模型会往空处再塞一个人。
+Words like `black ink` and `white lather` describe value/brightness, so keep them.
 
 ---
 
-## 5. 编号与方位
+## 4. The Three-Way Division of `desc`
 
-编译器**不算版式**：不排面板名次、不判断文字落在哪一格、不描述九宫格方位。全写在 `desc` 里。
+Nine out of ten problems with a page come from these three sections overlapping.
 
-### 编号
+| Written in        | What to write                                                                 | Don't write                                                                                                     |
+| ----------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `panel.desc`      | `PANEL n` + position + **room, props, light, camera/shot, danbooru tags**       | A character's looks, clothes, expression (**except close-up panels**: only write hands, wrists, skin—panels with no character item) |
+| `character.desc`  | One sentence: `CHARACTER ONE - SHION, inside PANEL ONE only, [pose]`            | Appearance (it's in the Characters list), explanatory sentences ("this is her only appearance" will get drawn)   |
+| `bubble.desc`     | Position + who speaks: `in the TOP LEFT of PANEL ONE, SPOKEN BY CHARACTER TWO - TOUMA` | Don't repeat the bubble shape; `kind` already gives it                                                          |
 
-- 编号必须有，写英文单词：`PANEL ONE`、`PANEL TWO`
-- 一页之内**连续、不重复**；增删格子后自己重排
-- 编号后面接方位与横竖，最后才写画面
+Three hard rules:
+
+1. **Describe the same person in only one place.** Writing someone in both `panel.desc` and `character.desc` → the model draws two copies.
+   (In real renders, "one panel drawn as three people" and "two men in grey suits" both came from this.)
+2. **Positions in the text must match `bbox`.** If desc says `at the LEFT`, the bbox must be in the left half.
+3. **Tighten character `bbox` to 150–300px wide**, don't fill the whole panel. Too wide and the model will stuff another person into the empty space.
+
+---
+
+## 5. Numbering and Position
+
+The compiler **does not compute layout**: it doesn't rank panels, decide which panel text falls into, or describe grid positions. All of that is written in `desc`.
+
+### Numbering
+
+- Numbering is mandatory; write English words: `PANEL ONE`, `PANEL TWO`
+- Within a page, numbers must be **continuous and non-repeating**; renumber yourself after adding or removing panels
+- After the number comes position and orientation; the image content comes last
 
 ```
 PANEL ONE, the tall panel across the FULL WIDTH at the TOP of the page — a dark study at night…
@@ -181,342 +181,341 @@ PANEL TWO, the RIGHT panel of the middle row, to the RIGHT of PANEL THREE — cl
 PANEL THREE, a small inset stuck onto the BOTTOM LEFT corner of PANEL ONE — the corridor outside…
 ```
 
-### 方位
+### Position
 
-位置不套固定格式，`the tall panel across the full width`、`the RIGHT panel of the middle row`、
-`a small inset stuck onto the TOP LEFT corner of PANEL ONE` 都行。但**第几格、在哪、和别的格什么关系**
-要一眼读得出来。
+Position doesn't follow a fixed format; `the tall panel across the full width`, `the RIGHT panel of the middle row`,
+`a small inset stuck onto the TOP LEFT corner of PANEL ONE` all work. But **which panel number, where it is, and its relation to other panels**
+must be readable at a glance.
 
-左右并排的两格一定要写出「右格是谁、左格是谁」，只说内容模型很容易把先后画反。
+For two panels side by side, you must write "who is in the right panel, who is in the left panel"; describing only content makes the model easily reverse the order.
 
-### 多视角不要写 left / right
+### For Multiple Viewpoints, Don't Write left / right
 
-- 同一格里要放两个视角，不靠文字说左右，靠**两个 character 格子各自的位置**：一个框放左半边、一个框放右半边
-- 写 `left` / `right` 反而容易和「并排两格的左右」「破格方向」打架，模型分不清你说的是格子里的左右还是页面上的左右
-- 位置永远由 `bbox` 决定，文字只描述框里是什么
-
----
-
-## 6. 先加格子，再改词
-
-一页画不对，九成不是词不够，是**格子不够**。
-
-- **人物一多就拆框**：画面里有两个以上的人、位置又固定，就给每个人一个 `character` 格子。
-  加了之后 `panel` 的 desc 只写背景和大意，人物细节全部交给 character 格
-- **`panel.desc` 尽量短**，能上 danbooru tag 就上 tag：`1girl 1boy, nude, doggy style, side view, motion lines`
-- **画出来一直不对，先想「能不能加一个格子把它钉住」**，而不是把提示词写得更长更绕。
-  长句里的从属关系模型读不懂，只会抓几个词乱放
-- 同一个位置反复画错，就是少了格子，不是词不够
-
-这条规律的另一面：**提示词写长 ≠ 画得准**。要控制的东西多到一个阈值以上，就该拆成第二个 `character` 项。
+- To put two viewpoints in one panel, don't rely on text saying left/right; rely on **the positions of two character items**: one box on the left half, one on the right half
+- Writing `left` / `right` instead tends to conflict with "side-by-side panel left/right" and "break-out direction"; the model can't tell whether you mean left/right within a panel or on the page
+- Position is always determined by `bbox`; text only describes what's inside the box
 
 ---
 
-## 7. 版式
+## 6. Add an Item First, Then Change Words
 
-### 格子形态与用途
+When a page comes out wrong, nine times out of ten it's not a lack of words but a **lack of items**.
 
-| 形态 | 值 | 用途 |
-| --- | --- | --- |
-| 矩形 | `rect` | 叙事主力 |
-| 出血 | `bleed-*` | 冲击、满版。**人物顶到纸边**，自动没有边框 |
-| 斜切 | `slant-top` `slant-side` | 速度、错落，一页一两处 |
-| 圆形 | `circle` | 回忆、聚光、特写框 |
-| 无边框 | `frame: none` | 画面自己分割，靠内容和留白分格 |
+- **Split boxes when there are many people**: when the image has more than two people with fixed positions, give each person a `character` item.
+  After that, the `panel` desc only describes the background and the gist; all character details go to the character items
+- **Keep `panel.desc` short**, use danbooru tags wherever possible: `1girl 1boy, nude, doggy style, side view, motion lines`
+- **If it keeps coming out wrong, first ask "can I pin it down with an extra item?"** rather than making the prompt longer and more convoluted.
+  The model can't parse subordinate relationships in long sentences; it just grabs a few words and scatters them
+- Repeated mistakes in the same spot mean a missing item, not a lack of words
 
-**不要铺满方块格子。**一页全是等大的矩形方块是最典型的平庸版式；要么大格子，要么小格子，
-大小差要拉开，中间穿插一两条横带或斜切。
+The flip side of this rule: **a longer prompt ≠ more accurate drawing**. Once the number of things to control passes a threshold, split it into a second `character` item.
 
-### 出血
+---
 
-出血格可以超出画布，人物顶满三边，是「一页一张大图」的主要手段。满版页用 `bleed-all`。
+## 7. Layout
 
-### 破框
+### Panel Shapes and Uses
 
-破框 = **人物压到相邻那一格**：把他的 `bbox` 越过自己格的格线 100–220px，伸进旁边那格的画面里，
-`desc` 写 `broken out to the PANEL ONE` 之类的短语，模型就会把他的身体画在邻格之上、格线从他身后过。
+| Shape      | Value                     | Use                                                                       |
+| ---------- | ------------------------- | ------------------------------------------------------------------------- |
+| Rectangle  | `rect`                    | Main storytelling workhorse                                               |
+| Bleed      | `bleed-*`                 | Impact, full-bleed. **Characters run to the paper edge**, automatically no border |
+| Slant      | `slant-top` `slant-side`  | Speed, staggered feel; one or two per page                                 |
+| Circle     | `circle`                  | Flashbacks, spotlight, close-up frames                                     |
+| Borderless | `frame: none`             | The image divides itself; panels separated by content and whitespace      |
 
-前提：相邻那格是**同一个场景**。头发、腿、手臂、肩背都行。
+**Don't fill the page with equal boxes.** A page of same-sized rectangles is the most typical mediocre layout; go either large or small, make the size difference pronounced, and insert a horizontal band or a slant here and there.
+
+### Bleed
+
+Bleed panels can extend beyond the canvas, with characters filling three edges—the main way to achieve "one big image per page". Use `bleed-all` for full-bleed pages.
+
+### Breaking the Frame
+
+Breaking the frame = **a character pressing into the neighboring panel**: push his `bbox` 100–220px past his own panel's border into the adjacent panel's image,
+and write a phrase like `broken out to the PANEL ONE` in `desc`; the model will draw his body over the neighboring panel, with the border passing behind him.
+
+Prerequisite: the neighboring panel is **the same scene**. Hair, legs, arms, shoulders and back all work.
 
 ```jsonc
-// 上格 8–748，人物从 548 起 → 越过格线 216px，压进上一格
+// Top panel 8–748, character starts at 548 → 216px past the border, pressing into the panel above
 { "type": "character", "id": "ch_souta", "ref": "souta", "bbox": [412, 548, 880, 1120],
   "desc": "in the PANEL TWO and broken out to the PANEL ONE" }
 ```
 
-### 留白放标题
+### Put the Title in Whitespace
 
-页面顶部或斜角留白处放一个 `native` 写标题字（`Ornate stylized manga title logo in bold typography`），
-比让模型自己找地方塞字稳。
+Place a `native` item with the title text in whitespace at the top or a slanted corner of the page (`Ornate stylized manga title logo in bold typography`)—more reliable than letting the model find a place to stuff text.
 
-### 多格页面的硬规则
+### Hard Rules for Multi-Panel Pages
 
-违反这几条时最典型的失败是「多画一颗头」和「人物跨格」：
+The most typical failures when breaking these rules are "an extra head" and "a character crossing panels":
 
-1. **局部特写用原生项**：眼睛、嘴唇、手、衣褶、招牌这类放大格写成 `native`（`label: text` 或 `label: object`），
-   `caption` 开头写 `Extreme close-up inset showing ONLY the …`。任何 `label: character` 的格子都会被当成
-   「这里要画一个人」，特写格里就会长出多余的头
-2. **两个人就两个框**：同格双人拆成两个 `character` 项，两个 `bbox` 的 X 之间留 30–140px 空档，
-   `desc` 写 `standing far apart on opposite ends of the panel`；写进同一个框会画成肩贴肩
-3. **并排小格对齐上边界**：左右并列的两格，`bbox` 的 `y1` 取同一个值，否则其中一格的人会半截身子跨进旁边那格
-4. **小格用半身景别**：一页 6–7 格时，小格的 `desc` 写 `waist-up medium shot` 或 `thigh-up medium shot`，
-   不要写 `full body`，否则人物被压成四头身
-5. **人物占比要够**：主格人物顶满 70–90%，镜头贴在脸/上半身/局部。中远景全身只留给「交代地点」那一格
-
----
-
-## 8. 节奏
-
-1. **先排节奏再排内容**：格密节奏快，格疏节奏慢，一页留一两处停顿
-2. **动线**靠人物视线、气泡位置、身体朝向牵引
-3. **右侧写「发生」、左侧写「反应」**，符合日漫阅读习惯
-4. **斜切与梯形只做点缀**，一页一两处
-5. **不要惜字如金、不要打哑谜、不要文青病。**剧情必须靠旁白、对话、分镜交代清楚——
-   要让第一次看这部漫画的人能读懂。「暗示」和「留白」在单页漫画里读不出来，那是连载长篇的特权
-6. **每页必须有信息增量**：一页结束后，读者要知道的新事实至少一件。连续多页只重复同一个状态＝灌水
+1. **Use native items for close-up details**: write enlarged panels of eyes, lips, hands, clothing folds, signs as `native` (`label: text` or `label: object`),
+   and start `caption` with `Extreme close-up inset showing ONLY the …`. Any `label: character` panel will be treated as "draw a person here",
+   and an extra head will grow in the close-up panel
+2. **Two people, two boxes**: split two people in one panel into two `character` items, leave a 30–140px gap between the X values of the two `bbox`es,
+   and write `standing far apart on opposite ends of the panel` in `desc`; putting them in one box draws them shoulder to shoulder
+3. **Align the top edges of side-by-side panels**: for two panels side by side, give `bbox` `y1` the same value; otherwise half of one panel's character will cross into the adjacent panel
+4. **Use waist-up shots for small panels**: on a page with 6–7 panels, write `waist-up medium shot` or `thigh-up medium shot` in small panels' `desc`,
+   not `full body`, otherwise the character is squashed into a four-heads-tall figure
+5. **Make characters large enough**: characters fill 70–90% of the main panel, camera tight on the face/upper body/detail.
+   Full-body medium/long shots are reserved only for the "establishing location" panel
 
 ---
 
-## 9. 语序：先光后物
+## 8. Pacing
 
-文本编码器是单向的：**写在后面的词影响不到前面的词**。
+1. **Set pacing before content**: dense panels = fast pacing, sparse panels = slow pacing; leave one or two pauses per page
+2. **Eye flow** is guided by characters' gaze, bubble positions, and body orientation
+3. **Put "what happens" on the right and "the reaction" on the left**, matching Japanese manga reading habits
+4. **Use slants and trapezoids only as accents**, one or two per page
+5. **Don't be stingy with words, don't speak in riddles, don't indulge in artsy obscurity.** The story must be conveyed clearly through narration,
+   dialogue, and storyboarding—a first-time reader of this manga must be able to understand it. "Suggestion" and "leaving blanks" don't read
+   in a single-page manga; that's a luxury of long serialized works
+6. **Every page must add information**: after a page, the reader must learn at least one new fact. Several pages repeating the same state = padding
 
-同一段 `desc` 里，前面把光影和色温定死，后面的衣物、皮肤才会跟着变色。反过来先写
-`white shirt`、末尾才补 `lit only by a green neon tube`，只有灯管会变绿，衬衫和脸还是暖白平光。
+---
 
-所以按这个顺序写：
+## 9. Word Order: Light Before Objects
 
-1. **镜头与光**：`low-angle shot in a dim corridor, lit only by one cool green fluorescent tube`
-2. **人物与环境**：谁、穿什么、房间长什么样
-3. **动态与表情**：这一格在做什么
-4. **收尾约束**：`no text other than the given lettering` 之类的否定句放最后
+The text encoder is one-way: **words written later cannot affect words written earlier**.
 
-多角色同页还有一条连带效应：**第一段描述的角色会给后面所有人定调**（人种骨相、年龄感、整体色调）。
-所以主角写第一段，第二个角色开头写反特征切断它：
+Within the same `desc`, pin down the lighting and color temperature up front so that later clothing and skin shift accordingly. Conversely, if you write
+`white shirt` first and only add `lit only by a green neon tube` at the end, only the tube turns green while the shirt and face stay warm white and flatly lit.
+
+So write in this order:
+
+1. **Camera and light**: `low-angle shot in a dim corridor, lit only by one cool green fluorescent tube`
+2. **Characters and environment**: who, wearing what, what the room looks like
+3. **Action and expression**: what's happening in this panel
+4. **Closing constraints**: put negative sentences like `no text other than the given lettering` last
+
+With multiple characters on one page there's a knock-on effect: **the character described first sets the tone for everyone after them** (ethnicity and bone structure,
+apparent age, overall color palette). So write the protagonist first, and start the second character with contrasting traits to cut it off:
 
 ```
 In sharp contrast, the girl on the right has NO glasses and spotless skin with zero freckles.
 ```
 
-页面的 `summary` 同理：画风 → 格数 → 文字锁 → `scene` → 角色表，顺序不要打乱。
+The page's `summary` works the same way: art style → panel count → text lock → `scene` → Characters list; don't shuffle the order.
 
 ---
 
-## 10. 中文备注（`note`）
+## 10. Notes in Chinese (`note`)
 
-- 每个 item 的 `note` 写**中文**，一句话说清「这一格在干什么」：谁在做什么、这格的作用、关键道具
-- `note` **不进提示词**，只给人看；画布上优先显示它。没有备注的格子会把英文提示词铺满，用户看不懂
-- 用户提意见时，**先改 `note` 让人看懂，再改 `desc` 里的具体画面**
-- 只有需要完全接管某一格的提示词时才填 `caption`（填了其他字段全部让位，边框和画风也得自己写清，见 `FORMAT.md`）
+- Write each item's `note` in **Chinese**, one sentence explaining "what this panel is doing": who is doing what, the panel's role, key props
+- `note` **does not go into the prompt**; it's for humans only, and the canvas displays it preferentially. Panels without a note get filled with the English prompt, which the user can't make sense of
+- When the user gives feedback, **first update the `note` so they can understand, then change the specific imagery in `desc`**
+- Only fill `caption` when you need to take full control of a panel's prompt (filling it makes all other fields give way; you must spell out the border and art style yourself, see `FORMAT.md`)
 
 ---
 
-## 11. 人物一致性
+## 11. Character Consistency
 
-只有主角需要跨页一致，所以**只给主角建角色表**（`manga character add`）；路人和背景人物
-直接写在各自格子的 `desc` 里，不必建角色。
+Only the protagonist needs cross-page consistency, so **create a Characters entry only for the protagonist** (`manga character add`); write passersby and background
+characters directly in each panel's `desc`; there's no need to create a character for them.
 
-### 铁律：没写死的属性，每次都会被重掷
+### Iron Rule: Any Attribute Not Pinned Down Gets Rerolled Every Time
 
-留自由度就是留不一致。查「同一个人画得不一样」，**第一步是把可变量列出来逐条写死，不是加形容词**。
+Leaving freedom means leaving inconsistency. When investigating "the same person drawn differently", **the first step is to list the variables and pin each one down—not to add adjectives**.
 
-- 没写瞳色 → 这次灰、下次蓝
-- 只写 `long` 不写多长 → 一会儿齐肩一会儿及腰
-- 衣服只写「灰色外套」不写开合与长度 → 版型每次不同
+- Eye color not written → grey this time, blue next time
+- Writing only `long` without a length → shoulder-length one time, waist-length the next
+- Writing only "grey coat" for clothing, with no open/closed state or length → a different cut every time
 
-### 同一属性，tag 比长句可靠
+### For the Same Attribute, Tags Are More Reliable Than Long Sentences
 
-模型是按 booru 词条聚权重的，长句里的度量它不读：
+The model weights booru tags; it doesn't read measurements embedded in long sentences:
 
-| 想表达 | 别写 | 写 |
-| --- | --- | --- |
-| 头发到腰 | `hair reaching the middle of her back` | `long hair` / `very long hair` |
-| 齐肩短发 | `hair cut just below her ears` | `bob cut` |
-| 眼睛颜色 | `her eyes were a cool grey` | `grey eyes` |
-| 磨边裤脚 | `the hem was frayed and uneven` | `frayed hem` |
+| To express               | Don't write                              | Write                              |
+| ------------------------ | ---------------------------------------- | ---------------------------------- |
+| Hair down to the waist   | `hair reaching the middle of her back`   | `long hair` / `very long hair`     |
+| Short shoulder-length hair | `hair cut just below her ears`         | `bob cut`                          |
+| Eye color                | `her eyes were a cool grey`              | `grey eyes`                        |
+| Frayed trouser hem       | `the hem was frayed and uneven`          | `frayed hem`                       |
 
-### 推荐写法：槽位 + tag 钉死
+### Recommended Approach: Slots + Tags Pinned Down
 
-角色表按身体部位分段，**每段一句定性 + 该部位的 tag**，只写看得见的东西。
-一个人拆成两段写：**基础 `look` 只放不变量**，**`Clothes` 那一段单独做变种**。
+Structure the Characters entry by body part, **one defining sentence per section + tags for that part**, writing only visible things.
+Split a person into two sections: **the base `look` holds only invariants**, **the `Clothes` section becomes its own variant**.
 
 ```text
-基础 look（永远不变，一个人只有一份）
+Base look (never changes; only one per person)
 [age]-year-old woman.
 Hair: long hair, straight hair, silver hair, blunt bangs - centre part, past the waist.
 Eyes: narrow eyes, grey eyes, thin eyebrows.
 Skin: pale skin, mole under eye.
 Body: slim waist, large breasts, long legs.
 
-变种 look（每套衣服／每种状态一个，只写差分）
+Variant look (one per outfit/state; write only the differences)
 Clothes: grey zip hoodie worn open (open hoodie), white ribbed camisole (white camisole),
          short denim shorts with a frayed hem (denim shorts, frayed hem). barefoot.
 ```
 
-- **必写死（基础）**：头发长度与刘海（`long hair` / `very long hair` / `bob cut` / `blunt bangs`）、
-  瞳色（`grey eyes`）、体型（`slim waist` / `large breasts` / `long legs`）
-- **必写死（变种）**：每件衣服的单品名与状态（`open hoodie` / `denim shorts` / `frayed hem` / `barefoot`）；
-  裸体、制服、睡衣、小时候的衣服各做一个变种
-- **加 1–2 个辨识标记**：痣（`mole under eye`）、`ahoge`、固定发饰、眼镜、耳环、疤痕。
-  这是唯一能一眼认出「同一个人」的东西——**脸换个种子就变，痣和发饰不变**
-- **纯 tag 最稳**，代价是体型会往词条的平均值靠（更 pin-up、更像设定图）。
-  所以用上面的形式：tag 负责准，句子只做黏合
-- **不写**：性格、气质、气味、他人评价（`her smile is professional and empty`、
-  `she smells like cigarettes`）。它们占权重但不产生像素，还会把写死的细节挤淡。
-  想表达性格就放进台词
+- **Must pin down (base)**: hair length and bangs (`long hair` / `very long hair` / `bob cut` / `blunt bangs`), eye color (`grey eyes`),
+  body type (`slim waist` / `large breasts` / `long legs`)
+- **Must pin down (variant)**: the item name and state of every piece of clothing (`open hoodie` / `denim shorts` / `frayed hem` / `barefoot`);
+  make one variant each for nudity, uniform, sleepwear, and childhood clothes
+- **Add 1–2 identifying marks**: a mole (`mole under eye`), `ahoge`, a fixed hair accessory, glasses, earrings, a scar.
+  These are the only things that let you recognize "the same person" at a glance—**the face changes with a different seed, but moles and hair accessories don't**
+- **Pure tags are the most stable**, at the cost of body type drifting toward the tag's average (more pin-up, more like a character sheet).
+  So use the form above: tags handle accuracy, sentences only serve as glue
+- **Don't write**: personality, vibe, smell, others' judgments (`her smile is professional and empty`, `she smells like cigarettes`).
+  They consume weight but produce no pixels, and dilute the pinned-down details. To convey personality, put it in dialogue
 
-**为什么衣服一定要下沉到变种**：衣服写进基础 `look`，之后每换一次衣服就得改整个角色（所有页面跟着变），
-或者干脆新建一个角色——同一个人就有两份头发和五官，脸开始漂移。下沉之后，
-基础那份永远只有一个，换装只是换一个变种，角色框里选一下就行。
+**Why clothes must be pushed down into variants**: if clothes are in the base `look`, every outfit change requires editing the whole character (all pages change with it),
+or creating a new character—so the same person ends up with two sets of hair and features, and the face starts drifting. Once pushed down, there's always only one base;
+changing clothes just switches a variant, a single selection in the character box.
 
-分格复述：角色格子里的 `desc` 只写位置和姿势（`inside PANEL ONE only, kneeling`），
-外貌不要重复——已经由角色表自动带进 summary 了。
+Restating per panel: a character item's `desc` only writes position and pose (`inside PANEL ONE only, kneeling`);
+don't repeat appearance—the Characters list already carries it into the `summary` automatically.
 
-### 发型：最稳的锚点（附词库）
+### Hairstyle: The Most Stable Anchor (with a Tag Glossary)
 
-衣服会换、表情会变、机位会换，**只有发型不变**——它是模型判断「这是同一个人」最稳的依据。所以：
+Clothes change, expressions change, camera angles change—**only the hairstyle doesn't**—it's the model's most reliable basis for judging "this is the same person". So:
 
-1. `look` 里固定写 **2–3 个 tag**：长度 + 造型 + 一个癖性（刘海 / 呆毛 / 发饰），之后每页都用**同一串字面**。
-   `ponytail` 写成 `side ponytail`、`twin braids` 写成 `braid`，在模型眼里就是换了个人。
-2. 不在 `character.desc` 里重写发型（外貌只写一次）。这一格确实变了（湿发、被风吹乱、扎起来）才写；
-   经常出现的发型变化（马尾/披发）就建一个变种；一次性特例就把角色框的「角色信息位置」选成 `当前 Item`（或 `两者都加`），外貌会自动拼进这一格。
-3. 长发容易糊住画面：`hair behind ear`、`hair over shoulder`、`hair pulled back` 能保住脸又不挡动作。
-   `hair up` 是**换发型**，不是「把头发撩起来」。
-4. 遮脸 tag（`hair over eyes`、`hair over face`、`bangs pinned back`）只在特写里用，正脸格用了就认不出人。
-5. 凌乱/汗湿用 `disheveled hair`、`hair undone`；一扎起来（`hair up`、`ponytail`）就是另一个角色了。
+1. In `look`, fix **2–3 tags**: length + style + one quirk (bangs / ahoge / hair accessory), then use **the exact same literal string** on every page.
+   Writing `ponytail` as `side ponytail`, or `twin braids` as `braid`, is a different person in the model's eyes.
+2. Don't rewrite the hairstyle in `character.desc` (write appearance only once). Only write it if it actually changes in this panel (wet hair, windblown, tied up);
+   for frequent hairstyle changes (ponytail/hair down) create a variant; for a one-off exception, set the character box's "character info position" to
+   `Current Item` (or `Add to Both`), and appearance will be spliced into this panel automatically.
+3. Long hair tends to muddy the image: `hair behind ear`, `hair over shoulder`, `hair pulled back` preserve the face without blocking action.
+   `hair up` is **a hairstyle change**, not "push the hair back".
+4. Face-covering tags (`hair over eyes`, `hair over face`, `bangs pinned back`) are only for close-ups; using them in a front-facing panel makes the person unrecognizable.
+5. For messy/sweaty hair use `disheveled hair`, `hair undone`; once tied up (`hair up`, `ponytail`) it's a different character.
 
-常用组合，照抄（除了词序不要改字面）：
+Common combinations—copy verbatim (don't change the literals except the word order):
 
-| 人设 | `look` 里的发型串 |
-| --- | --- |
-| 黑长直 | `long straight hair, side blunt bangs, hair behind ear` |
-| 高马尾、运动系 | `high ponytail, side swept bangs, sidelocks` |
-| 双马尾 | `high twintails, air bangs, hair between eyes` |
-| 披发 | `hair down, centre parting bangs, hair over shoulder` |
-| 盘发 | `chignon, swept bangs, hair behind ear` |
+| Character concept          | Hairstyle string in `look`                                      |
+| -------------------------- | --------------------------------------------------------------- |
+| Long straight black hair   | `long straight hair, side blunt bangs, hair behind ear`          |
+| High ponytail, sporty type | `high ponytail, side swept bangs, sidelocks`                     |
+| Twin tails                 | `high twintails, air bangs, hair between eyes`                   |
+| Hair down                  | `hair down, centre parting bangs, hair over shoulder`            |
+| Updo                       | `chignon, swept bangs, hair behind ear`                          |
 
-#### 发型词库
+#### Hairstyle Tag Glossary
 
-完整的 131 个 tag（按用途分组 + A–Z 索引 + 别名对照）在 **`references/HAIR.md`**——要挑发型就去那儿翻，
-常用的几组直接抄：
+The complete set of 131 tags (grouped by use + A–Z index + alias comparison) is in **`references/HAIR.md`**—go there when choosing a hairstyle;
+common groups can be copied directly:
 
-| 用途 | tag |
-| --- | --- |
-| 长度与基本形态 | `long hair` `medium hair` `short hair` `hair down` `hair up` `hair pulled back` `hime cut` |
-| 马尾 / 双马尾 | `ponytail` `high ponytail` `side ponytail` `twintails` `high twintails` `pigtails` |
-| 辫子 / 盘发 | `braid` `twin braids` `french braid` `hair bun` `double buns` `topknot` `chignon` `updo` |
-| 刘海 | `bangs` `blunt bangs` `side swept bangs` `asymmetric bangs` `centre parting bangs` `air bangs` |
-| 质感 | `straight hair` `wavy hair` `curly hair` `fluffy hair` `drill hair` `perm` `disheveled hair` |
-| 鬓角与细节 | `sidelocks` `hair behind ear` `hair over shoulder` `ahoge` `hair between eyes` `stray hair` |
+| Use                        | Tags                                                                                                         |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Length and basic shape     | `long hair` `medium hair` `short hair` `hair down` `hair up` `hair pulled back` `hime cut`                    |
+| Ponytail / twin tails      | `ponytail` `high ponytail` `side ponytail` `twintails` `high twintails` `pigtails`                            |
+| Braids / updos             | `braid` `twin braids` `french braid` `hair bun` `double buns` `topknot` `chignon` `updo`                       |
+| Bangs                      | `bangs` `blunt bangs` `side swept bangs` `asymmetric bangs` `centre parting bangs` `air bangs`                 |
+| Texture                    | `straight hair` `wavy hair` `curly hair` `fluffy hair` `drill hair` `perm` `disheveled hair`                   |
+| Sideburns and details      | `sidelocks` `hair behind ear` `hair over shoulder` `ahoge` `hair between eyes` `stray hair`                   |
 
-同一个造型在库里常有别名（`ponytail` / `pony tail`、`twin braids` / `twin drills`），
-**一个人只准用一个写法**——别名混用是「同一个人画成两个」最常见的原因。
+The same style often has aliases in the glossary (`ponytail` / `pony tail`, `twin braids` / `twin drills`);
+**use only one spelling per person**—mixing aliases is the most common cause of "one person drawn as two".
 
-### 三条反直觉的经验
+### Three Counterintuitive Lessons
 
-1. **否定服装描述会反效果。**写 `NO white collar`，模型会画出一个白领子。
-   要排除某样东西，就**正面写它该是什么**（`plain black high-necked dress`），
-   或者把区分特征塞进 character 格子正面描述。
-2. **角色表的顺序会串味。**第一个被描述的角色给全场定调，后面的角色容易被画成它
-   （实画里出现过「女仆装串到主角身上」）。把主角放第一段，其他人用 `In sharp contrast, …` 开头切断。
-3. **名字只写罗马音。**提示词里的汉字会被模型当成「要画在画面上的字」（袖章、箱子上冒出来的那种）。
-   但**对话台词里叫名字要用中文**——那是给人读的字。
+1. **Negative clothing descriptions backfire.** Write `NO white collar` and the model draws a white collar.
+   To exclude something, **state positively what it should be** (`plain black high-necked dress`), or put the distinguishing trait into the character item as a positive description.
+2. **The order of the Characters list causes bleed-over.** The first described character sets the tone for the whole scene, and later characters tend to be drawn like it
+   (real renders have shown "maid outfit bleeding onto the protagonist"). Put the protagonist first, and start others with `In sharp contrast, …` to cut it off.
+3. **Write names in romaji only.** Chinese characters in the prompt get treated by the model as "text to be drawn in the image" (like lettering on armbands or boxes).
+   But **in dialogue, names must be in Chinese**—that's text for humans to read.
 
-### 控制不住的
+### Things You Can't Control
 
-| 想控制 | 结果 |
-| --- | --- |
-| 袖子挽到肘上（`sleeves rolled up`） | 无效，一律画成长袖 |
-| 用 `oversized` 这类程度词控制版型 | 不稳，时准时不准 |
-| 靠脸型或画风区分角色 | 无效，必须靠痣、发饰这类硬标记 |
+| Trying to control                                  | Result                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------- |
+| Sleeves rolled up to the elbow (`sleeves rolled up`) | Ineffective; always drawn as long sleeves                                  |
+| Controlling fit with degree words like `oversized` | Unreliable, hit or miss                                                   |
+| Distinguishing characters by face shape or art style | Ineffective; must use hard markers like moles or hair accessories          |
 
-同一张图反复不对，先怀疑「这个属性漏写了」，再去加形容词。见 §14「排查」。
-
----
-
-## 12. 文字
-
-### 台词
-
-- 口语，允许省略号、心号、断句：「不行了……别再顶那里了……」
-- 一句话交代信息，别怕长，同时如果太长了需要用换行符进行一下短句提高生成成功率：「毛巾给我吧，\n头发这么湿，\n明天又要感冒了。」
-- 情绪靠**标点**给，不靠形容词
-- 不要写 "12px" 这种字号的信息，没有意义，直接通过对话框大小来限制文字大小
-
-### 气泡的形状与大小
-
-| 项 | 值 |
-| --- | --- |
-| 气泡 `bbox` | 宽 80–100、高 150–300，**窄而高**；横着铺会压到画面主体 |
-
-竖排是默认（页面 `vertical: true`），只有画面内的手机屏幕、书页才横排。
-竖排里数字要写成汉字，见 `FORMAT.md`「竖排的限制」。
-
-### 气泡位置与尾巴
-
-**尾巴指错人是最高频的失败**，几乎都是这两件事之一：
-
-1. **说话人不在画面里，却用了带尾巴的气泡。**模型会把尾巴连到最近的头上。
-   → 画外音一律 `kind: speech-notail`（措辞里自带 `no tail, no point`），再在 `desc` 写清是谁在说
-2. **气泡贴着别人的头。**气泡 `bbox` 离**其他人的头**至少 80px，自己的头 20–40px；
-   贴太近等于给了模型一个假目标
-
-心理活动还有第三条：**想事情的人必须在这一格里**。`thought` 气泡靠一串小圆点指向本人，
-人不在画面里就没有目标，那串点是会连到别人的太阳穴上的。
-
-### 画面里的文字
-
-- 手机屏幕、书页 → 用 `native` 并写明 `HORIZONTAL lettering`
+If the same image keeps coming out wrong, first suspect "this attribute was omitted" before adding adjectives. See §14 "Troubleshooting".
 
 ---
 
-## 13. 修图还是重画
+## 12. Text
 
-配了编辑模型（`config.edit.name`）时，页面上的小毛病用 `manga edit` 解决，别整页重出。
-**编辑模型是照着原图重画，只做「不改大布局」的修改**——动到构图就会把格线、气泡、台词一起带偏。
+### Dialogue
 
-| 该修 | 不该修（重新 `render`） |
-| --- | --- |
-| 气泡尾巴指错人、多了条尾巴 | 改机位 / 视角 / 景别 |
-| 手上多一根手指、多一只手 | 换人、换脸、换装成另一个人 |
-| 台词糊了、写错了字 | 改分镜格数、挪格子、改构图 |
-| 删除画面里某个物体 | 大改姿势、加一个角色 |
-| 从彩色改成黑白 | 整页重画 |
+- Colloquial; allow ellipses, heart symbols, and broken sentences: "I can't take it... don't push there anymore..."
+- Convey information in one line; don't fear length, but if it's too long use line breaks to split it into short clauses and improve generation success:
+  "Hand me the towel,\nyour hair is so wet,\nyou'll catch another cold tomorrow."
+- Convey emotion through **punctuation**, not adjectives
+- Don't write font-size info like "12px"—it's meaningless; control text size directly through the bubble size
+
+### Bubble Shape and Size
+
+| Item          | Value                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| Bubble `bbox` | 80–100 wide, 150–300 tall, **narrow and tall**; laying it horizontally will cover the main subject |
+
+Vertical is the default (page `vertical: true`); only in-image phone screens and book pages are horizontal. In vertical text, numbers must be written as Chinese characters;
+see `FORMAT.md` "Limitations of Vertical Text".
+
+### Bubble Position and Tail
+
+**A tail pointing at the wrong person is the most frequent failure**, almost always one of these two things:
+
+1. **The speaker isn't in the image, but a tailed bubble was used.** The model attaches the tail to the nearest head.
+   → For off-screen voice, always use `kind: speech-notail` (the wording already includes `no tail, no point`), and write clearly in `desc` who is speaking
+2. **The bubble is too close to someone else's head.** Keep the bubble `bbox` at least 80px from **other people's heads** and 20–40px from its speaker's own head;
+   too close gives the model a false target
+
+For inner thoughts there's a third rule: **the thinker must be in this panel**. A `thought` bubble points to its owner via a string of small dots;
+if the person isn't in the image there's no target, and the dots will connect to someone else's temple.
+
+### Text Inside the Image
+
+- Phone screens, book pages → use `native` and explicitly write `HORIZONTAL lettering`
+
+---
+
+## 13. Edit or Regenerate
+
+When an edit model is configured (`config.edit.name`), fix small flaws on a page with `manga edit` instead of regenerating the whole page.
+**The edit model redraws from the original image and only makes changes that "don't alter the major layout"**—touching the composition will drag panel borders, bubbles, and dialogue off together.
+
+| Edit it                                                     | Don't edit it (re-`render`)                                      |
+| ----------------------------------------------------------- | --------------------------------------------------------------- |
+| Bubble tail points at the wrong person, extra tail          | Change camera/shot/angle/framing                                  |
+| An extra finger or an extra hand                            | Change person, face, or outfit into someone else                |
+| Blurred dialogue, a wrong character written                 | Change storyboard panel count, move panels, change composition  |
+| Remove an object from the image                             | Major pose change, add a character                               |
+| Convert from color to black-and-white                        | Redraw the whole page                                           |
 
 ```bash
-node manga.mjs edit --page 1 --prompt "把左上角气泡的尾巴删掉"
+node manga.mjs edit --page 1 --prompt "Remove the tail from the top-left bubble"
 ```
 
-- **一次把要改的都写进同一句**：多个毛病合在一次修图里说清（「删掉左上角气泡的尾巴，再把第三格那只多余的手去掉」）
-- **能框就框**：网页点「修图」后用方框 / 圆圈 / 画笔在图上圈出要改的地方（可撤回），模型只改圈内；
-  不圈等于整页都能动，容易顺手把别处也改了
-- **尽量从渲染版改**：修图会把「当前采用的版本」当参考图（修图版也行），但在改过的图上接着改，
-  格子线和画质会一点点漂；弹窗里会写「推荐使用 vXXX 进行编辑，多次编辑可能导致图像偏移」，照它选就对了
-- 位置说准：「左上角的气泡」「第三格右边那只手」「第二格她的外套」
-- 改歪了别硬修：历史里换回上一版，或者重新 `render`
+- **Put everything to change in one sentence**: describe multiple flaws in a single edit ("remove the tail from the top-left bubble, and remove the extra hand in panel three")
+- **Mask when you can**: in the web UI, click "Edit" and use the rectangle / circle / brush to mark the area to change (undoable); the model only changes inside the mask;
+  with no mask the whole page is fair game, and other areas tend to get changed along the way
+- **Edit from the rendered version when possible**: editing uses "the currently adopted version" as its reference image (an edited version works too), but continuing to edit on
+  already-edited images makes panel lines and image quality drift little by little; the dialog says "vXXX is recommended for editing, multiple edits may cause image drift"—follow it
+- Be precise about location: "the top-left bubble", "the hand on the right of panel three", "her coat in panel two"
+- If an edit goes wrong, don't force-fix it: switch back to the previous version in History, or `render` again
 
 ---
 
-## 14. 排查
+## 14. Troubleshooting
 
-画出来不对，按这张表倒着找原因。
+When the output is wrong, work backwards through this table to find the cause.
 
-| 症状 | 原因 | 怎么改 |
-| --- | --- | --- |
-| 一格画成三个人 / 多出一个人 | 同一个人写在 `panel.desc` 和 `character.desc` 两处 | 人物只留 character 框，panel 只写房间 |
-| 人物半截身子跨进隔壁格 | 并排两格的 `y1` 不一样，或 bbox 超出自己的格 | 对齐 `y1`，收紧 bbox |
-| 特写格里长出多余的头 | 放大格用了 `character` | 换成 `native` + `Extreme close-up inset showing ONLY …` |
-| 气泡尾巴连到别人的头 | 气泡贴着别人头 / 说话人不在画面却用了带尾气泡 | 拉开 80px；画外音换 `speech-notail` |
-| 内心气泡连到别人身上 | 想事情的人不在这一格 | 把本人的头放进这一格 |
-| 服装串到别的角色身上 | 负面描述（`NO …`）反向生效，或角色表顺序串味 | 改成正面描述；区分特征写进 character 框 |
-| 同一个人每次画出来都不一样（头发长短、瞳色变） | 角色表里没把该属性写死，或只用了模糊自然语言 | 按 §11 用 tag 写死，并加一个辨识标记 |
-| 人物变四头身 | 小格写了 `full body` | 改 `waist-up medium shot` |
-| 破框冲到空白纸上，版面浪费 | 破框方向没有邻格 | 改成压进相邻那一格（同场景） |
-| 画面里冒出莫名其妙的英文/汉字 | `desc` 里有 meta 句子（「这是她的角色框」），或海报允许有字 | 删掉解释性文字；海报写 NO text or lettering |
-| 提示词越写越长还是画不对 | 格子不够 | 加一个 character 框把位置钉住（§6） |
-| 一张图反复出同一种错 | 种子／提示词里的从属关系被误读 | 先换 `--seed` 排除偶然，再按上表定位 |
-| 设了黑白却出彩色 | `scene` / `desc` / 角色 `look` 里混进了颜色词（red、gold、chestnut…） | 一处都不留，全换成深／浅（§3「黑白页」） |
-| 文字糊、竖排乱码 | 分辨率不够，或竖排里写了阿拉伯数字 | 提高画布尺寸；数字改汉字 |
+| Symptom                                                          | Cause                                                                            | Fix                                                                     |
+| ---------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| One panel drawn as three people / an extra person                | The same person written in both `panel.desc` and `character.desc`                 | Keep only the character item for the person; panel writes only the room   |
+| Half of a character crosses into the neighboring panel            | Side-by-side panels have different `y1`, or bbox extends past its own panel       | Align `y1`, tighten bbox                                                  |
+| An extra head grows in a close-up panel                          | The enlarged panel uses `character`                                               | Switch to `native` + `Extreme close-up inset showing ONLY …`              |
+| Bubble tail connects to someone else's head                       | Bubble too close to another head / tailed bubble used while the speaker is off-screen | Keep 80px away; use `speech-notail` for off-screen voice                  |
+| A thought bubble connects to someone else                        | The thinker isn't in this panel                                                   | Put their head in this panel                                             |
+| Clothing bleeds onto another character                            | Negative description (`NO …`) backfires, or Characters list order bleeds over     | Use positive description; put distinguishing traits in the character item |
+| The same person drawn differently every time (hair length, eye color changes) | Attribute not pinned down in the Characters list, or only vague natural language used | Pin down with tags per §11 and add an identifying mark                    |
+| Character becomes four heads tall                                 | A small panel wrote `full body`                                                    | Change to `waist-up medium shot`                                          |
+| A frame break shoots onto blank paper, wasting layout             | No neighboring panel in the break direction                                       | Change it to press into the adjacent panel (same scene)                   |
+| Random English/Chinese characters appear in the image             | Meta sentences in `desc` ("this is her character box"), or the poster allows text | Delete explanatory text; write NO text or lettering for posters          |
+| The prompt keeps getting longer but the output is still wrong     | Not enough items                                                                  | Add a character item to pin the position (§6)                             |
+| The same error keeps appearing in one image                       | Seed / subordinate relationship in the prompt misread                             | Change `--seed` first to rule out chance, then locate it using the table above |
+| Set to black-and-white but the output is color                    | Color words slipped into `scene` / `desc` / character `look` (red, gold, chestnut…) | Leave none; replace all with dark/light (§3 "Black-and-white pages")      |
+| Blurred text, garbled vertical text                               | Resolution too low, or Arabic numerals used in vertical text                      | Increase canvas size; write numbers as Chinese characters                 |
 
-仍然找不到原因的，把 `node manga.mjs compile --page N` 的输出读一遍——实际发给模型的那段话
-经常和你以为的完全不一样。
+If you still can't find the cause, read the output of `node manga.mjs compile --page N`—the text actually sent to the model is often completely different from what you think.

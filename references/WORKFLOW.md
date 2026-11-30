@@ -1,12 +1,12 @@
-# 工作流接入
+# Workflow Integration
 
-工作流是**全局配置**：放在 `config/workflows/`（默认 `config//workflows`），跟存档无关。换存档、换项目都不用重新导。
+Workflows are **global configuration**: they live in `config/workflows/` (default `config//workflows`), independent of the archive. Switching archives or projects doesn't require re-importing.
 
-## 流程：AI 改写文件，脚本只校验
+## Process: The AI Edits the File, the Script Only Validates
 
-用户给的是 ComfyUI 导出的**完整** API JSON，原样给你，不做任何改动。剩下的由你（AI）完成：
+The user gives you the **complete** API JSON exported from ComfyUI, untouched. You (the AI) do the rest:
 
-**1. 先问路径**
+**1. Ask for the paths first**
 
 ```bash
 manga workflow path --json
@@ -16,19 +16,19 @@ manga workflow path --json
 { "configDir": "C:\\Users\\me\\.moss-manga", "workflowsDir": "C:\\Users\\me\\.moss-manga\\workflows", "current": "default.json", "archive": "...\\archive" }
 ```
 
-**2. 读懂这份 JSON**
+**2. Understand this JSON**
 
-工作流可能很复杂：多个文本编码器、提示词拼接、ControlNet、自定义节点。你要自己看：
+Workflows can be complex: multiple text encoders, prompt concatenation, ControlNet, custom nodes. You need to inspect it yourself:
 
-- 哪个节点的文本输入是**正向**提示词（通常是采样器 `positive` 连过去的那个 `CLIPTextEncode`）
-- 哪个 latent 节点的 `width` / `height` 是画布尺寸
-- 还有哪些参数值得暴露（`seed`、`steps`、`cfg`、`sampler_name`、检查点、LoRA）
+- Which node's text input is the **positive** prompt (usually the `CLIPTextEncode` connected to the sampler's `positive`)
+- Which latent node's `width` / `height` is the canvas size
+- Which other parameters are worth exposing (`seed`, `steps`, `cfg`, `sampler_name`, checkpoint, LoRA)
 
-**不要照抄示例里的节点号**，按实际 `class_type` 和连线判断。
+**Don't copy the node numbers from the example**; judge by the actual `class_type` and connections.
 
-**3. 生成完整的新文件**
+**3. Generate the complete new file**
 
-只改那几个值，其余原样保留（连线 `["1", 0]` 绝对不能动）：
+Change only those values; keep everything else as-is (connections like `["1", 0]` must never be touched):
 
 ```jsonc
 {
@@ -39,7 +39,7 @@ manga workflow path --json
 }
 ```
 
-**4. 保存与校验**
+**4. Save and Validate**
 
 ```bash
 manga workflow save /tmp/moss-api.json --name default.json
@@ -47,45 +47,45 @@ manga workflow check
 ```
 
 ```
-default.json：7 个节点
-占位符：{{prompt}} {{width}} {{height}} {{seed}}
-可以直接生成。
+default.json: 7 nodes
+Placeholders: {{prompt}} {{width}} {{height}} {{seed}}
+Ready to render.
 ```
 
-缺 `{{prompt}}` / `{{width}}` / `{{height}}` 时 `check` 会列出来，`doctor` 也会把它当问题——回去补文件，不要绕过去。
+When `{{prompt}}` / `{{width}}` / `{{height}}` are missing, `check` will list them and `doctor` will flag them as a problem—go back and fix the file, don't work around it.
 
-## 两种格式
+## Two Formats
 
-| 形态 | 样子 | 能用吗 |
-|---|---|---|
-| UI 格式 | `{ "nodes": [...], "links": [...] }` | ❌ 让用户重新导出 |
-| API 格式 | `{ "6": { "class_type": "...", "inputs": {...} } }` | ✅ |
+| Form       | Looks like                                              | Usable?                    |
+| ---------- | ------------------------------------------------------- | -------------------------- |
+| UI format  | `{ "nodes": [...], "links": [...] }`                    | ❌ Ask the user to re-export |
+| API format | `{ "6": { "class_type": "...", "inputs": {...} } }`      | ✅                          |
 
-在 ComfyUI 里用 **工作流 → 导出 (API)**。
+In ComfyUI use **Workflow → Export (API)**.
 
-## 占位符写法
+## Placeholder Syntax
 
-如果某个字段你判断错了位置，也可以手写。规则：
+If you misjudged the position of a field, you can also write it by hand. Rules:
 
-- 某个字符串**整个**就是一个占位符 → 保留原始类型（`{{seed}}` 是数字）
-- 夹在文字里 → 转字符串拼接（`"{{width}}x{{height}}"`）
-- 提供了没用的占位符没关系；用了没提供的会报错并列出已知参数
-- **连线值不能改**：`"clip": ["1", 1]` 是「节点 1 的第 1 个输出」，不是文本
+- If a string is **entirely** a placeholder → keep the original type (`{{seed}}` is a number)
+- If embedded in text → convert to string concatenation (`"{{width}}x{{height}}"`)
+- Providing unused placeholders is fine; using an unprovided one throws an error and lists the known parameters
+- **Connection values can't be changed**: `"clip": ["1", 1]` means "the 1st output of node 1", not text
 
-## 参数怎么来
+## Where Parameters Come From
 
-**没有参数白名单。** 工作流里写什么占位符，就是什么参数。
+**There is no parameter whitelist.** Whatever placeholder you write in the workflow is a parameter.
 
-**代码自动填的四个**（不要写进表单，也不用配）：
+**Four filled in automatically by the code** (don't put them in the form or configure them):
 
-| 占位符 | 来源 |
-|---|---|
-| `{{prompt}}` | 生图：页面编译出的 Moss Layout JSON；修图：包好的那句修改指令 |
-| `{{width}}` `{{height}}` | 页面尺寸（生图用；修图工作流写了也会填） |
-| `{{seed}}` | 每次随机（`--seed 42` 才固定） |
-| `{{image}}` | 修图：上传到 ComfyUI `input/moss/` 的参考图路径 |
+| Placeholder       | Source                                                                      |
+| ----------------- | --------------------------------------------------------------------------- |
+| `{{prompt}}`      | Render: the Moss Layout JSON compiled from the page; edit: the wrapped modification instruction |
+| `{{width}}` `{{height}}` | Page size (used for rendering; also filled in if written in an edit workflow) |
+| `{{seed}}`        | Random each time (fixed only with `--seed 42`)                               |
+| `{{image}}`       | Edit: the path of the reference image uploaded to ComfyUI `input/moss/`      |
 
-**其余全部由用户填**，写在占位符的默认值里：
+**Everything else is filled in by the user**, written as the placeholder's default value:
 
 ```jsonc
 "steps": "{{steps:30}}",
@@ -94,59 +94,59 @@ default.json：7 个节点
 "lora_data": "{{lora_data:<lora:moss\\khn:0.8>}}"
 ```
 
-- 语法 `{{名字:默认值}}`，只按**第一个 `:`** 切分，所以 lora 串里的冒号不受影响
-- 默认值按字面量推断类型：`30` → 数字、`true` → 布尔、其它字符串
-- `workflow save` 会把默认值抄进 `config.params`，配置里因此自带一份可读的默认
-- 取值优先级：**项目 params > 全局 params > 占位符默认值**
-- 不写默认值也行（`{{steps}}`），那样就必须有人填，否则报错
+- Syntax `{{name:default}}`, split only on the **first `:`**, so colons inside lora strings are unaffected
+- Default value type is inferred from the literal: `30` → number, `true` → boolean, everything else → string
+- `workflow save` copies defaults into `config.params`, so the config carries a readable set of defaults
+- Value priority: **project params > global params > placeholder default**
+- You can omit the default (`{{steps}}`), but then someone must supply a value or it errors
 
-改值：
+Changing values:
 
 ```bash
 manga config set params.steps=24 'params.lora_data=<lora:moss\khn:0.9>'
 ```
-## 报错对照
+## Error Reference
 
-| 报错 | 原因 | 处理 |
-|---|---|---|
-| `连不上 ComfyUI` | 地址错、ComfyUI 没开、端口不是 8188 | 先 `doctor`，确认 URL |
-| `工作流节点错误：...` | 缺自定义节点、模型文件不在、枚举值不支持 | 在 ComfyUI 里手动跑一次同样的工作流 |
-| `工作流里有未提供的占位符 {{x}}` | 图里写了占位符但没对应值 | 改成已有参数名，或删掉占位符 |
-| `需要参数 {{ckpt}}，但没有值也没有默认值` | 工作流要 ckpt 但没人填 | `manga config set params.ckpt=<文件名>` |
-| `这一页还有错误：...` | 页面内容过不了校验 | `manga compile --page N` 看具体哪条 |
-| `等待生成结果超时` | 图太大/步数太高 | `comfy.timeoutMs` 调大，或 `--steps` 降低 |
-| `修图工作流 edit.json 缺占位符：{{image}}` | 编辑工作流的 LoadImage 没替换 | 把 `image` 改成 `{{image}}`，再 `workflow check --name edit.json` |
-| `这一页还没有图` | 修图要先有一版图当参考 | 先 `manga render --page N` |
-| `工作流 xxx 是修图工作流（含 {{image}}）` | 把 edit.json 配成了生图工作流 | `config set workflow.name=default.json` |
+| Error                                                   | Cause                                                     | Fix                                                      |
+| ------------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------- |
+| `Can't connect to ComfyUI`                              | Wrong address, ComfyUI not running, port isn't 8188        | Run `doctor` first and confirm the URL                    |
+| `Workflow node error: ...`                              | Missing custom nodes, model files absent, unsupported enum values | Manually run the same workflow once in ComfyUI     |
+| `Workflow has an unprovided placeholder {{x}}`          | A placeholder is in the graph but has no corresponding value | Change it to an existing parameter name, or delete the placeholder |
+| `Parameter {{ckpt}} is required but has no value or default` | The workflow needs a ckpt but nobody filled it in     | `manga config set params.ckpt=<filename>`                |
+| `This page still has errors: ...`                       | Page content fails validation                             | `manga compile --page N` to see which one                 |
+| `Timed out waiting for the render result`               | Image too large / too many steps                          | Increase `comfy.timeoutMs`, or lower `--steps`           |
+| `Edit workflow edit.json is missing placeholder: {{image}}` | The edit workflow's LoadImage wasn't replaced         | Change `image` to `{{image}}`, then `workflow check --name edit.json` |
+| `This page has no image yet`                            | Editing requires an existing image as reference           | Run `manga render --page N` first                        |
+| `Workflow xxx is an edit workflow (contains {{image}})` | edit.json was configured as a render workflow             | `config set workflow.name=default.json`                   |
 
-## 换工作流
+## Switching Workflows
 
 ```bash
 manga workflow save /path/to/new-moss.json --name default.json
 manga workflow check
 ```
 
-同名文件直接覆盖，不需要先删旧的；`save` 会自动把它设为当前工作流。
+A file with the same name is overwritten directly; there's no need to delete the old one first. `save` automatically sets it as the current workflow.
 
-## 修图工作流
+## Edit Workflows
 
-生图和修图是**两份**工作流，互不影响：
+Rendering and editing use **two separate** workflows that don't affect each other:
 
-| 用途 | 配置键 | 占位符 |
-|---|---|---|
-| 生图（MOSS） | `workflow.name` | `{{prompt}}` `{{width}}` `{{height}}`（+ 任意参数） |
-| 修图（Qwen Image Edit 之类） | `edit.name` | `{{prompt}}` `{{image}}` `{{seed}}` |
+| Purpose                              | Config key     | Placeholders                                    |
+| ------------------------------------ | -------------- | ----------------------------------------------- |
+| Rendering (MOSS)                     | `workflow.name` | `{{prompt}}` `{{width}}` `{{height}}` (+ any parameters) |
+| Editing (Qwen Image Edit or similar) | `edit.name`    | `{{prompt}}` `{{image}}` `{{seed}}`              |
 
-修图工作流来自 ComfyUI 里调好的编辑工作流，**导出 (API) 之后只改三处**：
+The edit workflow comes from an editing workflow tuned in ComfyUI; **after Export (API), change only three places**:
 
-- `LoadImage` 的 `image` → `{{image}}`
-- 提示词那个字符串节点（常见是 `PrimitiveStringMultiline` 的 `value`）→ `{{prompt}}`
-- `KSampler` 的 `seed` → `{{seed}}`
+- `LoadImage`'s `image` → `{{image}}`
+- The prompt string node (usually `PrimitiveStringMultiline`'s `value`) → `{{prompt}}`
+- `KSampler`'s `seed` → `{{seed}}`
 
-**第三处不是可选项**：种子写死时，每次修图都复用同一颗种子，`manga edit` 就算生成了随机种子也没地方填；
-连着修第二遍、第三遍时会一直用上一次的种子，输出明显发糊。`workflow check` 会把缺 `{{seed}}` 报成不合格。
+**The third one is not optional**: when the seed is hardcoded, every edit reuses the same seed, and even if `manga edit` generates a random seed there's nowhere to put it;
+on the second and third consecutive edits it keeps using the previous seed, and the output visibly becomes blurry. `workflow check` will flag a missing `{{seed}}` as invalid.
 
-其余全部原样：模型、LoRA、尺寸、步数、采样器、超分、保存节点都不动——修图的画幅和画质由这份工作流决定，代码不覆盖。
+Everything else stays as-is: model, LoRA, dimensions, steps, sampler, upscaling, and save nodes are untouched—the edit's framing and quality are determined by this workflow; the code doesn't override them.
 
 ```bash
 manga workflow save ./qwen-edit.api.json --name edit.json --no-activate
@@ -154,8 +154,8 @@ manga config set edit.name=edit.json
 manga workflow check --name edit.json
 ```
 
-`--no-activate` 不能省：不加会把生图工作流也切成这份。`check` 看到 `{{image}}` 就按修图工作流校验（要 prompt / image / seed），所以不会再去抱怨缺 `{{width}}` / `{{height}}`。
+`--no-activate` can't be omitted: without it, the render workflow would also be switched to this one. When `check` sees `{{image}}` it validates as an edit workflow (requiring prompt / image / seed), so it won't complain about missing `{{width}}` / `{{height}}`.
 
-提交时 `manga edit` 会：读这一页当前版本的图 → `POST /upload/image` 传到 `input/moss/` → 把返回值填进 `{{image}}` → 提交 → 取图 → 存成新版本。种子默认每次随机（`--seed` 才写死）。
+On submission, `manga edit`: reads the image of the page's current version → `POST /upload/image` to `input/moss/` → fills the return value into `{{image}}` → submits → fetches the image → saves it as a new version. The seed is random by default (fixed only with `--seed`).
 
-生图工作流里**不该**出现 `{{image}}`：一旦有，`render` 会直接报错说是修图工作流，免得把整页图喂进去。
+`{{image}}` **should not** appear in a render workflow: if it does, `render` immediately errors saying it's an edit workflow, to avoid feeding a full-page image into it.

@@ -1,21 +1,21 @@
-// 工作流占位符引擎。语法：{{name}} 或 {{name:默认值}}
+// Workflow placeholder engine. Syntax: {{name}} or {{name:default}}
 //
-// 没有白名单：工作流里出现什么名字，就是什么参数。
-// 默认值写在占位符里（{{steps:30}}），保存工作流时会被抄进 config.params；
-// 渲染时取值优先级：项目 params > 全局 params > 占位符默认值。
+// No whitelist: whatever name appears in the workflow is a parameter.
+// Defaults are written inside the placeholder ({{steps:30}}); when the workflow is saved they are copied into config.params;
+// at render time the value priority is: project params > global params > placeholder default.
 
 const TOKEN = /\{\{\s*([a-zA-Z0-9_.-]+)(?::([^}]*))?\s*\}\}/g;
 const EXACT = /^\s*\{\{\s*([a-zA-Z0-9_.-]+)(?::([^}]*))?\s*\}\}\s*$/;
 
 export class MissingParam extends Error {
   constructor(name) {
-    super(`工作流缺少参数：${name}`);
+    super(`Workflow is missing parameter: ${name}`);
     this.name = 'MissingParam';
     this.param = name;
   }
 }
 
-/** 默认值按字面量推断类型：30 → 数字，true → 布尔，其它 → 字符串 */
+/** Infer a default's type from its literal: 30 → number, true → boolean, otherwise → string */
 export function parseDefault(raw) {
   if (raw === undefined) return undefined;
   const text = String(raw).trim();
@@ -26,7 +26,7 @@ export function parseDefault(raw) {
   return text;
 }
 
-/** 扫出所有占位符：名字、出现次数、默认值 */
+/** Scan all placeholders: name, number of occurrences, default value */
 export function scanTokens(raw) {
   const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
   const found = new Map();
@@ -45,7 +45,7 @@ export function scanTokens(raw) {
   return [...found.values()];
 }
 
-/** 只按名字猜类型，用于没有默认值时决定表单控件 */
+/** Guess the type from the name only, to decide the form control when there is no default */
 export function inferType(name, defaultValue) {
   if (defaultValue !== undefined) {
     if (typeof defaultValue === 'number') return 'number';
@@ -62,15 +62,15 @@ export function describeWorkflow(raw) {
   try {
     graph = typeof raw === 'string' ? JSON.parse(raw) : raw;
   } catch (err) {
-    return { ok: false, error: `工作流 JSON 解析失败：${err.message}`, params: [] };
+    return { ok: false, error: `Failed to parse workflow JSON: ${err.message}`, params: [] };
   }
   if (!graph || typeof graph !== 'object' || Array.isArray(graph)) {
-    return { ok: false, error: '工作流必须是 API 格式（{节点id: {class_type, inputs}}）', params: [] };
+    return { ok: false, error: 'Workflow must be in API format ({node id: {class_type, inputs}})', params: [] };
   }
   const nodes = Object.entries(graph);
-  if (!nodes.length) return { ok: false, error: '工作流里没有任何节点', params: [] };
+  if (!nodes.length) return { ok: false, error: 'The workflow has no nodes', params: [] };
   const bad = nodes.find(([, n]) => !n || !n.class_type);
-  if (bad) return { ok: false, error: `节点 ${bad[0]} 缺少 class_type，可能不是 API 格式`, params: [] };
+  if (bad) return { ok: false, error: `Node ${bad[0]} is missing class_type; it may not be in API format`, params: [] };
 
   const params = scanTokens(graph).map((t) => ({
     name: t.name,
@@ -82,7 +82,7 @@ export function describeWorkflow(raw) {
   return { ok: true, params, nodeCount: nodes.length };
 }
 
-/** 把 params 里的默认值抽出来（保存工作流时用） */
+/** Extract defaults from params (used when saving a workflow) */
 export function collectDefaults(raw) {
   const desc = describeWorkflow(raw);
   if (!desc.ok) return {};

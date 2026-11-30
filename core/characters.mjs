@@ -1,26 +1,26 @@
-// 角色表：项目里的人物设定只在这里解释。
+// Character list: the character settings in a project are interpreted only here.
 //
-// 约定（唯一出处）：
+// Conventions (single source of truth):
 //   project.characters = [{
 //     id: 'hikari', name: 'CHARACTER TWO - HIKARI', look: '1girl, long straight hair, …',
-//     note: '光莉，主角（只给人看）',
-//     variants: [{ id: '15_nude', name: 'NUDE 15', look: '15 years old, completely naked', note: '15 岁、裸体' }],
+//     note: 'Hikari, the protagonist (human-readable only)',
+//     variants: [{ id: '15_nude', name: 'NUDE 15', look: '15 years old, completely naked', note: '15 years old, naked' }],
 //   }]
-//   page.items[] 里 type = 'character' 的项只存 ref + variant + caption（+ bbox），不存外貌。
+//   Items with type = 'character' in page.items[] only store ref + variant + caption (+ bbox), never appearance.
 //
-// 基础 look 只放「永不变」的东西（脸、眼、发、肤色、体型基准）；
-// 年龄、服装、裸体、道具这些会变的全塞进 variants。一个角色 → 任意多个变种。
-// 角色项不给 variant 就只用基础 look（老数据、没差分的角色照旧能跑）。
+// The base look only holds things that "never change" (face, eyes, hair, skin tone, body-type baseline);
+// anything that varies — age, outfit, nudity, props — goes into variants. One character → any number of variants.
+// A character item with no variant just uses the base look (old data, and characters with no diffs, still work).
 //
-// config/manga.mjs 不认识这个结构：它只拿到一个 resolveCharacter(ref, variant) 回调，
-// 提示词怎么拼是 config 的事，数据从哪来是这里的事。
+// config/manga.mjs does not know this structure: it only receives a resolveCharacter(ref, variant) callback.
+// How the prompt is composed is config's job; where the data comes from is this file's job.
 
-/** 项目角色表（永远返回数组） */
+/** Project character list (always returns an array) */
 export function projectCharacters(project) {
   return Array.isArray(project?.characters) ? project.characters : [];
 }
 
-/** id 清洗：小写 ASCII，页面里的 ref / variant 永远是这个形状 */
+/** id cleanup: lowercase ASCII; refs / variants in pages always take this form */
 export function cleanCharacterId(raw) {
   return String(raw || '')
     .trim()
@@ -28,26 +28,26 @@ export function cleanCharacterId(raw) {
     .replace(/[^a-z0-9_-]+/g, '');
 }
 
-/** 内部别名 */
+/** Internal alias */
 const cleanId = cleanCharacterId;
 
-/** 一个角色的变种数组（永远返回数组） */
+/** A character's variants array (always returns an array) */
 export function variantsOf(character) {
   return Array.isArray(character?.variants) ? character.variants : [];
 }
 
-/** 按 id 找变种，找不到返回 null */
+/** Find a variant by id, or null if not found */
 export function variantOf(character, variantId) {
   if (!variantId) return null;
   return variantsOf(character).find((variant) => variant.id === variantId) || null;
 }
 
 /**
- * 按 id 找角色，找不到返回 null。
- * 给了变种就用「基础 + 变种」拼出来的影子角色（name 带变种标、look 是合并后的），
- * 这样 config 里的 castLine 只读 name / look，不用知道变种的存在。
+ * Find a character by id, or null if not found.
+ * When a variant is given, return a shadow character built from "base + variant" (name carries the variant tag, look is merged),
+ * so castLine in config only reads name / look and doesn't need to know variants exist.
  *
- * 变种 id 给了但不存在 → 返回基础角色，并挂一个 missingVariant，让编译器报 warn。
+ * Variant id given but not found → return the base character with a missingVariant attached, so the compiler emits a warning.
  */
 export function characterById(project, id, variantId) {
   if (!id) return null;
@@ -68,7 +68,7 @@ export function characterById(project, id, variantId) {
   };
 }
 
-/** 本页用到的角色 id（去重，按出场顺序）——给 UI 做"本页角色"勾选用 */
+/** Character ids used on this page (deduped, in order of appearance) — for the UI's "characters on this page" checkboxes */
 export function characterRefsOfPage(page) {
   const seen = new Set();
   const ids = [];
@@ -80,7 +80,7 @@ export function characterRefsOfPage(page) {
   return ids;
 }
 
-/** 存盘前的清洗：id 转小写 ASCII、去重、只保留 id/name/look/note/variants */
+/** Cleaning before saving: id to lowercase ASCII, dedupe, keep only id/name/look/note/variants */
 export function normalizeCharacters(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();
@@ -101,7 +101,7 @@ export function normalizeCharacters(list) {
   return out;
 }
 
-/** 变种的清洗：同角色内 id 去重、没有 look 的丢掉 */
+/** Variant cleaning: dedupe ids within the same character, drop entries with no look */
 export function normalizeVariants(list) {
   if (!Array.isArray(list)) return [];
   const seen = new Set();

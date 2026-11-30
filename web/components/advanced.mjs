@@ -1,15 +1,15 @@
-// 右栏「高级选项」折叠块。
-// 哪些字段算高级由 config/manga.mjs 的字段声明决定（advanced: true），这里不认识具体字段名：
-// meta / caption / tags / palette 收进来，是为了让右栏默认只剩「这一格画什么」那几项。
+// Collapsible "Advanced" section in the right panel.
+// Which fields are advanced is decided by config/manga.mjs (advanced: true); this module knows no field names:
+// meta / caption / tags / palette are grouped here so the right panel shows only "what to draw" by default.
 
 import { html, useState } from '../lib.mjs';
 
-/** 拆成 [常用字段, 高级字段]，保持原来的先后顺序 */
+/** Split into [common fields, advanced fields], preserving original order */
 export function splitFields(fields = []) {
   return [fields.filter((field) => !field.advanced), fields.filter((field) => field.advanced)];
 }
 
-/** 有值就算「填过」：数组看长度，字符串看是否只剩空白 */
+/** A value counts as "filled": check array length, or whether a string is only whitespace */
 function hasValue(value) {
   if (value === undefined || value === null) return false;
   if (Array.isArray(value)) return value.length > 0;
@@ -17,15 +17,15 @@ function hasValue(value) {
   return true;
 }
 
-/** 高级字段里已经填了几项——收起来时靠这个数字提示「下面还有东西」 */
+/** How many advanced fields are filled -- a badge hints there is more when collapsed */
 export function countFilled(fields, source) {
   return fields.filter((field) => hasValue(source?.[field.key])).length;
 }
 
 /**
- * 折叠容器：默认收起；当前这页/这格本来就有高级字段值时默认展开，避免藏起来看不见。
- * 用 state 控制 open，所以用户手动收起后不会因为改字又被弹开。
- * 记得传 key（页面 id / item id）：换一个对象时重新按它自己的值决定展开还是收起。
+ * Collapsible: closed by default; opens automatically when this page/item already has advanced values, so nothing is hidden.
+ * open is state-controlled, so editing text does not pop it open again after the user closes it.
+ * Pass key (page id / item id): switching objects reevaluates open state from that object's own values.
  */
 export default function AdvancedBox({ fields = [], source, children }) {
   const filled = countFilled(fields, source);
@@ -41,9 +41,9 @@ export default function AdvancedBox({ fields = [], source, children }) {
   >
     <summary>
       <span class="tri"></span>
-      <span>高级选项</span>
-      <span class="adv-note">MOSS Layout JSON 原生参数</span>
-      ${filled ? html`<span class="adv-badge">已填 ${filled}</span>` : null}
+      <span>Advanced</span>
+      <span class="adv-note">Native MOSS Layout JSON params</span>
+      ${filled ? html`<span class="adv-badge">${filled} filled</span>` : null}
     </summary>
     <div class="adv-body">${children}</div>
   </details>`;

@@ -1,207 +1,197 @@
 # AGENTS
 
-在这个工作区干活的 AI 的**入口**。
-这里只有导航：这个项目怎么运作、每份文档管什么、画一页走哪几步。
-**怎么写提示词、字段怎么填，不在这里**——顺着下面的指路去对应文档。
+The **entry point** for AI agents working in this workspace.
+This contains only navigation: how this project works, what each document covers, and the steps to draw a page.
+**How to write prompts and fill in fields is not here** — follow the pointers below to the corresponding docs.
 
 ---
 
-## 1. 这个项目在做什么
+## 1. What this project does
 
-一页漫画就是一份 JSON。你把分镜写成 `pages/p01.json`，`compile` 把它编译成 MOSS Layout
-JSON，`render` 发给 ComfyUI 出图；出完可以在网页里拖、在历史里换版本、用编辑模型小修。
+A manga page is just a JSON file. You write the storyboard as `pages/p01.json`, `compile` turns it into MOSS Layout
+JSON, `render` sends it to ComfyUI to generate the image; afterward you can drag things around in the web UI, switch versions in the history, and make small fixes with the edit model.
 
 ```
-写 JSON ──→ compile（拼提示词、注入角色表、校验）
+Write JSON ──→ compile (assemble prompt, inject Characters, validate)
                │
-               ├─→ render（ComfyUI 生图）──→ PNG ──→ 历史里一个新版本
-               └─→ edit（编辑模型小修）───┘
+               ├─→ render (ComfyUI generates image) ──→ PNG ──→ a new version in history
+               └─→ edit (small fixes with edit model) ─┘
 ```
 
-## 2. 文档分工
+## 2. What each document covers
 
-| 文档 | 管什么 | 什么时候读 |
+| Document | What it covers | When to read |
 | --- | --- | --- |
-| `references/FORMAT.md` | **格式**：存档目录、`project.json` / `page.json` 每个字段的可用值、坐标、尺寸、校验规则 | 写或改页面 JSON 之前 |
-| `references/TECHNIQUES.md` | **生成经验**：`scene` 怎么搭、`desc` 怎么写、版式、语序、文字、画错了怎么调 | 想分镜、写提示词时（主力文档） |
-| `references/HAIR.md` | **发型 tag 词库**：131 个发型词按用途分组 + A–Z + 别名对照 | 定角色 `look`、要「同一个人」跨页一致时 |
-| `references/R18-MANGA.md` | 成人向专章：满版、嵌格、同格双视角、体位与 **tag 词库** | 画 R18 页面时先读这份 |
-| `references/CLI.md` | 命令参数、返回结构、退出码 | 不确定命令怎么用时查 |
-| `references/WORKFLOW.md` | 接入 / 更换 ComfyUI 工作流、占位符、报错对照 | 换工作流或出图报错时 |
-| `INSTALL.md` | 从零安装，可整份交给 AI 执行 | 首次配置 |
-| `references/MOSSS_LAYOUT.md` | MOSS 官方 Layout 规范 | **日常不读**，`compile` 已按它生成 |
+| `references/FORMAT.md` | **Format**: archive directory, allowed values for every field in `project.json` / `page.json`, coordinates, dimensions, validation rules | Before writing or editing page JSON |
+| `references/TECHNIQUES.md` | **Generation know-how**: how to build `scene`, how to write `desc`, layout, wording order, text, how to fix a bad result | When planning the storyboard or writing prompts (the main doc) |
+| `references/HAIR.md` | **Hairstyle tag glossary**: 131 hairstyle tags grouped by use + A–Z + alias cross-reference | When setting a character's `look`, or keeping "the same person" consistent across pages |
+| `references/R18-MANGA.md` | Adult-oriented chapter: full-bleed, inset panels, dual viewpoints in one panel, positions, and a **tag glossary** | Read this first when drawing R18 pages |
+| `references/CLI.md` | Command parameters, return structure, exit codes | When unsure how to use a command |
+| `references/WORKFLOW.md` | Connecting / replacing ComfyUI workflows, placeholders, error reference | When switching workflows or when rendering errors occur |
+| `INSTALL.md` | Installation from scratch; can be handed to an AI to execute entirely | First-time setup |
+| `references/MOSSS_LAYOUT.md` | Official MOSS Layout spec | **Not for daily reading**; `compile` already generates according to it |
 
-一句话：**「格式对不对」查 FORMAT，「画得好不好」查 TECHNIQUES。**
+In short: **for "is the format correct" check FORMAT; for "does it look good" check TECHNIQUES.**
 
-## 3. 目录职责
+## 3. Directory responsibilities
 
-| 路径 | 是什么 | 能不能改 |
+| Path | What it is | Can you edit it |
 | --- | --- | --- |
-| `config/` | 配置：类型、词表、句式、工作流、出图参数 | ✅ 随便改 |
-| `data/` | 作品：项目、页面、图片 | 走 CLI，别手改 |
-| `references/` | 文档（见上一节），按需读 | 📖 只读 |
-| `core/` | 引擎：坐标换算、编译、校验 | ⚠️ 只有修 bug 才动 |
-| `web/`、`scripts/` | 网页编辑器、命令行 | ⚠️ 只有修 bug 才动 |
+| `config/` | Config: types, word lists, sentence patterns, workflows, generation parameters | ✅ Edit freely |
+| `data/` | Works: projects, pages, images | Go through CLI, don't hand-edit |
+| `references/` | Docs (see previous section), read as needed | 📖 Read-only |
+| `core/` | Engine: coordinate conversion, compilation, validation | ⚠️ Only touch to fix bugs |
+| `web/`, `scripts/` | Web editor, command line | ⚠️ Only touch to fix bugs |
 
-**所有提示词方言都在 `config/manga.mjs` 一个文件里**（形状、机位、画风、气泡措辞、句子模板、
-`buildSummary`）。要调整内置措辞就改它，格式见 `FORMAT.md` 最后一节。
+**All prompt dialects live in a single file, `config/manga.mjs`** (shapes, camera/shots, art style, speech-bubble wording, sentence templates, `buildSummary`). To adjust built-in phrasing, edit it; see the last section of `FORMAT.md` for the format.
 
-画漫画时**不要打开**：`core/` `scripts/` `web/` `tools/` `server.mjs` `references/MOSSS_LAYOUT.md`。
+When drawing manga, **do not open**: `core/` `scripts/` `web/` `tools/` `server.mjs` `references/MOSSS_LAYOUT.md`.
 
-## 4. 画一页的流程
+## 4. Workflow for drawing a page
 
-### 第 0 步：开工前——**先把网页跑起来**，再问两件事
+### Step 0: Before starting — **get the web UI running first**, then ask two things
 
-开工前确认两样东西能跑：`node manga.mjs doctor`（ComfyUI 通不通，未配置就转 `INSTALL.md`）和网页。
+Before starting, confirm two things work: `node manga.mjs doctor` (whether ComfyUI is reachable; if not configured, go to `INSTALL.md`) and the web UI.
 
-`doctor` 还会顺手看一眼有没有新版本（只读，不改任何文件）。输出里出现 `⚠ 当前有新版本` 就先问用户，
-按最后一节「8. 更新」做——别自己闷头 `git pull`。
+`doctor` also casually checks for a new version (read-only, doesn't change any files). If the output shows `⚠ A new version is available`, ask the user first and follow the last section "8. Updating" — don't silently `git pull` on your own.
 
-**网页没起来就别开始构思。**启动命令是幂等的，已经在跑会直接告诉你地址：
+**Don't start brainstorming until the web UI is up.** The start command is idempotent; if it's already running it will just tell you the address:
 
 ```bash
 node manga.mjs serve --port 5123
 ```
 
-- 返回 `预览已启动：…` 或 `预览服务已经在跑：…` → 记下 `http://127.0.0.1:5123`
-- 启动失败（端口被占、报错）→ 换端口 `--port 5124` 再试，仍不行就先修这个，别往下走
+- If it returns `Preview started: …` or `Preview server is already running: …` → note down `http://127.0.0.1:5123`
+- If startup fails (port in use, error) → try `--port 5124`; if that still fails, fix this first and don't proceed
 
-**拿到地址之后，一次性把两件事问掉：**
+**Once you have the address, ask both things at once:**
 
-> 1. （新项目才问）这个项目想用什么画风：黑白网点 / 彩色 / 线稿？画布用 768×1280 还是别的（16 的倍数）？
-> 2. 怎么开始：**我直接开始构思**，还是**你先在网页里看看、自己排**？
+> 1. (Only for a new project) What art style do you want for this project: black-and-white screentone / color / line art? Canvas 768×1280 or something else (a multiple of 16)?
+> 2. How should we start: **I'll start brainstorming directly**, or **you take a look in the web UI and arrange things yourself**?
 
-- 他选「我先看看」→ 跑 `node manga.mjs open` 把浏览器打开，然后**停在这里等他回话**，
-  不要自己开始想分镜，也不要偷偷建项目
-- 他选「直接构思」→ 进第 1 步
+- If they choose "I'll take a look first" → run `node manga.mjs open` to open the browser, then **stop here and wait for their reply**; don't start planning the storyboard yourself, and don't secretly create a project
+- If they choose "start brainstorming directly" → go to Step 1
 
-**没得到回答就停住——不要建项目、不要写页面、不要开始想分镜。**
+**Stop if you don't get an answer — don't create a project, don't write a page, don't start planning the storyboard.**
 
-画布尺寸怎么挑见 `TECHNIQUES.md`「尺寸」。
+For how to choose canvas size, see `TECHNIQUES.md` "Dimensions".
 
-### 第 1 步：构思
+### Step 1: Brainstorming
 
-定人物、场景、这页要推进什么。先把「分几格、每格画什么、谁说什么」写成一句话清单**给用户确认**，
-别直接开画。分镜怎么排见 `TECHNIQUES.md`「版式」「节奏」。
+Decide the characters, the scene, and what this page should advance. First write a one-sentence list of "how many panels, what's in each, who says what" and **get the user's confirmation**; don't start drawing right away. For how to arrange the storyboard, see `TECHNIQUES.md` "Layout" and "Pacing".
 
-### 第 2–3 步：建项目和页
+### Steps 2–3: Create the project and page
 
 ```bash
-node manga.mjs project new --name "项目名" --canvas 768x1280   # 本项目第一次画时
-node manga.mjs page new --title "第 1 页"
+node manga.mjs project new --name "Project Name" --canvas 768x1280   # The first time drawing this project
+node manga.mjs page new --title "Page 1"
 ```
 
-画风是项目级默认值，建项目时带过去，之后每页仍可单独改。`page new` 默认给**一个占满整页的框**；
-要重排就先清掉它，别在它上面叠。
+Art style is a project-level default set when the project is created, but each page can still override it individually. `page new` gives you **one frame filling the whole page** by default; to rearrange, clear it first rather than stacking on top of it.
 
-### 第 4 步：写页面 JSON
+### Step 4: Write the page JSON
 
-直接改 `data/projects/<slug>/pages/pNN.json`。
+Edit `data/projects/<slug>/pages/pNN.json` directly.
 
-- **字段、可用值、坐标** → `FORMAT.md`
-- **`scene` / `desc` / 气泡怎么写、版式怎么排** → `TECHNIQUES.md`
-- **成人向页面** → 再读 `R18-MANGA.md`
-- 每个格子都写**中文 `note`**（一句话说明这格在干什么）。它不进提示词，只给人看，
-  写法和理由见 `TECHNIQUES.md`「中文备注」
+- **Fields, allowed values, coordinates** → `FORMAT.md`
+- **How to write `scene` / `desc` / speech bubbles, how to arrange the layout** → `TECHNIQUES.md`
+- **Adult-oriented pages** → also read `R18-MANGA.md`
+- Write a **Chinese `note`** for every panel (one sentence explaining what that panel does). It doesn't go into the prompt; it's for humans only. See `TECHNIQUES.md` "Chinese notes" for how and why.
 
-### 第 5 步：校验
+### Step 5: Validation
 
 ```bash
 node manga.mjs compile --page 1
 ```
 
-有 `error` 就不能渲染（空描述、越界、类型不认识都会报）。规则见 `FORMAT.md`「校验不变量」。
+If there's an `error`, you can't render (empty descriptions, out-of-bounds, unrecognized types will all be reported). See `FORMAT.md` "Validation invariants" for the rules.
 
-### 第 6 步：出图
+### Step 6: Render
 
 ```bash
 node manga.mjs render --page 1
 ```
 
-### 第 7 步：让用户在网页里看
+### Step 7: Let the user view it in the web UI
 
-**优先说「网页里可以看了」**，把地址发给他：`http://127.0.0.1:5123`。不要只丢一个图片路径。
+**Say "it's ready to view in the web UI" first**, and send them the address: `http://127.0.0.1:5123`. Don't just drop an image path.
 
-- 网页会自己跟上：你改完页面、出完图，页面内容、历史、左栏缩略图都会**自动刷新**，
-  没有「刷新」按钮。用户手上正有未保存的改动时，会等他那次保存落盘后再刷新
-- 网页里的「生成」是**排队**执行的（并发 1，按提交顺序跑）：点完提示已提交，右上角「任务」
-  浮窗里能看到排队 / 进行中 / 结果 / 失败原因，切页继续点也不会丢
-- **你用 CLI 出的图也会出现在这个浮窗里**（标「外部」）：CLI 会在开跑前先播报，所以**渲染过程中**网页就能看到「生成中…」，不用等出完。播报失败（网页没开）不影响出图
-- 想帮他直接打开：`node manga.mjs open`
-- 图片文件路径当备选提一句就够（`data/projects/<slug>/images/<sha>.png`）
-- 他可以在网页里自己拖版面、改台词、切历史版本，改完存回页面 JSON，你再去读
+- The web UI keeps up automatically: after you edit the page and render, the page content, history, and left-side thumbnails all **refresh automatically**; there's no "Refresh" button. If the user has unsaved changes, it waits until that save is written to disk before refreshing
+- "Generate" in the web UI runs in a **queue** (concurrency 1, in submission order): after clicking, the prompt is submitted, and the floating "Tasks" panel in the top-right shows queued / in progress / results / failure reasons; switching pages and clicking more won't lose anything
+- **Images you render via the CLI also appear in this panel** (marked "External"): the CLI announces before starting, so the web UI shows "Generating…" **during rendering**, no need to wait for completion. A failed announcement (web UI not open) doesn't affect rendering
+- To open it for them directly: `node manga.mjs open`
+- Mention the image file path as a fallback: `data/projects/<slug>/images/<sha>.png`
+- They can drag the layout, change dialogue, and switch history versions in the web UI themselves, then save back to the page JSON for you to read
 
-出图一页 30–40 秒是正常的；同一页连续渲染各存一版历史、不覆盖。
+Rendering a page takes 30–40 seconds normally; consecutive renders of the same page each save a version in history, without overwriting.
 
-## 5. 出图之后
+## 5. After rendering
 
-### 用户提意见时
+### When the user gives feedback
 
-1. **先读页面文件**（`data/projects/<slug>/pages/pNN.json`），不要看 diff、不要用 `changes` / `ack`——那两个是给网页「变更」页签用的。
-2. 想让用户看懂改了哪儿，先改中文 `note`，再改英文 `desc`。
-3. 改完重新 `render --page 1`。用户开着网页不用管，服务器盯着存档目录会自动刷新。
+1. **Read the page file first** (`data/projects/<slug>/pages/pNN.json`); don't look at the diff and don't use `changes` / `ack` — those two are for the web UI's "Changes" tab.
+2. To make it clear to the user what changed, edit the Chinese `note` first, then the English `desc`.
+3. After editing, re-run `render --page 1`. No need to worry about the user's open web UI; the server watches the archive directory and refreshes automatically.
 
-### 修图还是重画
+### Edit or redraw
 
 ```bash
-node manga.mjs edit --page 1 --prompt "把左上角气泡的尾巴删掉"
+node manga.mjs edit --page 1 --prompt "Delete the tail of the top-left speech bubble"
 ```
 
-**编辑模型只做「不改大布局」的小修**（气泡尾巴、多一根手指、糊掉的台词、删掉画面里某个物体、
-整页从彩色转黑白）。改机位、换人、改分镜一律重新 `render`。
-**修图用当前采用的版本**：渲染版、修图版都能改，但尽量从渲染版改——连续在修图版上改，
-版式和画质会慢慢偏移。一次要改好几处，就把要求全写进同一句。
-完整判断表见 `TECHNIQUES.md`「修图还是重画」。
-`doctor` 里「修图：」是空的 = 没配编辑工作流，直接说没这个能力，别假装能修。
+**The edit model only does small fixes that "don't change the overall layout"** (speech-bubble tails, an extra finger, blurry dialogue, removing an object from the image, converting the whole page from color to black-and-white). Changing the camera/shot, swapping the character, or changing the storyboard always requires a fresh `render`.
+**Edit from the currently adopted version**: both rendered and edited versions can be edited, but prefer starting from the rendered version — repeatedly editing an edited version will gradually drift the layout and image quality. If you need several changes at once, put all requirements into the same sentence.
+See `TECHNIQUES.md` "Edit or redraw" for the full decision table.
+If "Edit:" is empty in `doctor` = no edit workflow configured; just say the capability isn't available, don't pretend you can edit.
 
-## 6. 常用命令
+## 6. Common commands
 
 ```bash
-node manga.mjs doctor                                # 检查配置、ComfyUI、有没有新版本
+node manga.mjs doctor                                # Check config, ComfyUI, and whether a new version exists
 node manga.mjs project list
 node manga.mjs page list
-node manga.mjs page show --page 1 --summary          # 紧凑大纲，给 AI 看用这个
-node manga.mjs compile --page 1                      # 只编译，不出图
+node manga.mjs page show --page 1 --summary          # Compact outline, use this for AI
+node manga.mjs compile --page 1                      # Compile only, no rendering
 node manga.mjs render --page 1 [--seed 42]
-node manga.mjs edit --page 1 --prompt "…"            # 修图
-node manga.mjs page set --page 1 --file patch.json   # 只改一条
-node manga.mjs serve [--port 5123]                   # 幂等：在跑就只回报地址
-node manga.mjs open  [--port 5123]                   # 在浏览器里打开预览
+node manga.mjs edit --page 1 --prompt "…"            # Edit
+node manga.mjs page set --page 1 --file patch.json   # Change only one entry
+node manga.mjs serve [--port 5123]                   # Idempotent: if already running, just report the address
+node manga.mjs open  [--port 5123]                   # Open preview in browser
 node manga.mjs stop
 ```
 
-参数细节、`--json`、退出码：`CLI.md`。
+Parameter details, `--json`, exit codes: `CLI.md`.
 
-## 7. 出问题去哪查
+## 7. Where to look when something goes wrong
 
-| 症状 | 去哪 |
+| Symptom | Where to look |
 | --- | --- |
-| `compile` 报 `error` | 报错文字本身 + `FORMAT.md`「校验不变量」 |
-| 画面不对：多一个人、格位错、尾巴指错人、人物跨格 | `TECHNIQUES.md`「排查」 |
-| 字糊了、竖排乱码、气泡位置不对 | `TECHNIQUES.md`「文字」 |
-| 版式没想法，或者画出来很平庸 | `TECHNIQUES.md`「版式」「节奏」 |
-| 成人向画面怎么排、tag 怎么写 | `R18-MANGA.md` |
-| 连不上 ComfyUI、渲染报错 | `CLI.md`「doctor」+ `WORKFLOW.md`「报错对照」 |
-| 没装好 | `INSTALL.md` |
+| `compile` reports `error` | The error text itself + `FORMAT.md` "Validation invariants" |
+| Image is wrong: an extra person, panel misplacement, tail pointing at the wrong person, character crossing panels | `TECHNIQUES.md` "Troubleshooting" |
+| Text is blurry, vertical text garbled, bubble in the wrong position | `TECHNIQUES.md` "Text" |
+| No layout ideas, or the result looks mediocre | `TECHNIQUES.md` "Layout" and "Pacing" |
+| How to arrange adult-oriented images, how to write tags | `R18-MANGA.md` |
+| Can't connect to ComfyUI, rendering errors | `CLI.md` "doctor" + `WORKFLOW.md` "Error reference" |
+| Not installed properly | `INSTALL.md` |
 
-## 8. 更新
+## 8. Updating
 
-`doctor` 最后一行会报版本，顺手去 GitHub 拉一次 `package.json` 跟本地比（只读，不改任何文件）：
+The last line of `doctor` reports the version; it also casually fetches `package.json` from GitHub to compare with the local one (read-only, doesn't change any files):
 
-| 输出 | 意思 |
+| Output | Meaning |
 |---|---|
-| `版本：2.1.0 · 已是最新` | 没事 |
-| `版本：2.1.0 · ⚠ 当前有新版本（2.2.0）！推荐先询问用户是否更新到最新` | 去问用户 |
-| `版本：2.1.0 · 更新：查不了（超时）` | 连不上 GitHub，跳过就行，不算故障 |
+| `Version: 2.1.0 · Up to date` | Nothing to do |
+| `Version: 2.1.0 · ⚠ A new version (2.2.0) is available! Recommended: ask the user first whether to update` | Ask the user |
+| `Version: 2.1.0 · Update: unavailable (timeout)` | Can't reach GitHub; just skip it, not a failure |
 
-看到 `⚠` 时**先问用户，别自己直接 pull。**
+When you see `⚠`, **ask the user first; don't pull on your own.**
 
-> 有新版本（2.1.0 → 2.2.0），要现在更新吗？
+> There's a new version (2.1.0 → 2.2.0). Update now?
 
-用户同意后按顺序做，一步都别跳：
+If the user agrees, do the following in order, skipping no steps:
 
 ```bash
-git status --short          # 有改动先把文件名摊给用户看
+git status --short          # Show changed filenames to the user first
 git pull --ff-only
 node manga.mjs stop
 node manga.mjs serve --port 5123
@@ -209,20 +199,19 @@ node tools/check.mjs
 npm test
 ```
 
-- **`git pull --ff-only` 失败或有冲突 → 立刻停手**，把文件和报错贴给用户，让他决定怎么合。
-  禁止 `git reset --hard`、`git checkout --force`、`git stash` 掉他的改动
-- 有本地改动（尤其 `config/manga.mjs` 是你让他随便改的那个）就先问他：提交、还是先放着不更新
-- 拉完必须**重启服务**（旧代码还在内存里），再跑 `check` + `test`；不过就把失败贴给他
-- 收尾说一句「已更新到 2.2.0，网页刷新一下」
-- `doctor` 说 `更新：查不了`：多半是网络，让他自己决定要不要开代理后 `git pull`
-- 他说「先不更新」就继续画，这次别再提
+- **`git pull --ff-only` fails or has conflicts → stop immediately**; show the files and errors to the user and let them decide how to merge. Never `git reset --hard`, `git checkout --force`, or `git stash` away their changes
+- If there are local changes (especially `config/manga.mjs`, the one you were told to edit freely), ask first: commit them, or leave them and don't update
+- After pulling, you **must restart the service** (old code is still in memory), then run `check` + `test`; if anything fails, show the failure to the user
+- Wrap up by saying "Updated to 2.2.0, please refresh the web UI"
+- If `doctor` says `Update: unavailable`: it's likely a network issue; let the user decide whether to enable a proxy and then `git pull`
+- If they say "not now", continue drawing and don't bring it up again this time
 
-`doctor --fresh` 强制重查（默认缓存 30 分钟），`doctor --no-update` 完全不联网。
-地址默认先走 `gh-proxy.com` 前缀、再兜底直连 GitHub；要换就写进 `config/config.json`：
+`doctor --fresh` forces a recheck (cached 30 minutes by default); `doctor --no-update` disables network access entirely.
+By default the address uses the `gh-proxy.com` prefix first, then falls back to a direct GitHub connection; to change it, write to `config/config.json`:
 
-| 键 | 默认 | 作用 |
+| Key | Default | Effect |
 |---|---|---|
-| `update.url` | gh-proxy 前缀 + GitHub raw 直连（依次试） | 到哪拉 `package.json`，可以写一个地址或一组 |
-| `update.timeoutMs` | `6000` | 所有地址加起来的超时（毫秒） |
+| `update.url` | gh-proxy prefix + direct GitHub raw connection (tried in order) | Where to fetch `package.json` from; can be a single address or a list |
+| `update.timeoutMs` | `6000` | Combined timeout across all addresses (milliseconds) |
 
-**发版时要改 `package.json` 的 `version`**。这个功能只认版本号：不改号，别人永远看到「已是最新」。
+**When releasing, bump the `version` in `package.json`**. This feature only looks at the version number: if you don't change it, everyone will forever see "Up to date".

@@ -1,26 +1,26 @@
-// 生成任务表 + 队列。
+// Generation task table + queue.
 //
-// 为什么单独一个文件：网页点生成、Agent 用 CLI 出图，两边最后都会变成「一页出了新版图」。
-// 任务表要把这两条路收成同一种东西，网页才有一个统一的地方看「谁在跑、跑完没、出来什么」。
+// Why a separate file: clicking Generate in the web UI and rendering via the CLI both end up as "a page got a new version".
+// The task table unifies both paths so the web UI has one place to see what is running, what finished, and what came out.
 //
-// 这里只管状态流转，不认识 ComfyUI：真正的执行通过 enqueue(task, runner) 传进来。
-// 并发固定为 1 —— ComfyUI 本身是一条队列，同时塞两个任务只会两边都变慢。
+// This only manages state transitions and knows nothing about ComfyUI: actual execution is passed in via enqueue(task, runner).
+// Concurrency is fixed at 1 -- ComfyUI is itself a queue; pushing two tasks at once only slows both down.
 
 const MAX_TASKS = 200;
 
 export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
-  /** 老 → 新 */
+  /** oldest → newest */
   const items = [];
-  /** 等待执行的任务（item 里的同一个对象） */
+  /** Tasks waiting to run (the same objects as in items) */
   const waiting = [];
   let running = null;
   let seq = 0;
-  // 事件序号：客户端靠它发现「中间漏了事件」（自己的 id 计数器另有用途）
+  // Event sequence: clients use it to detect missed events (the id counter has a different purpose)
   let eventSeq = 0;
 
   const now = () => new Date().toISOString();
 
-  /** 对外只给副本，免得调用方改到内部状态 */
+  /** Only hand out copies, so callers cannot mutate internal state */
   const clone = (task) => ({ ...task });
 
   function notify(task) {
@@ -28,11 +28,11 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
     try {
       emit('task', { ...clone(task), seq: eventSeq });
     } catch {
-      /* 订阅方出错不该把任务带崩 */
+      /* A failing subscriber should not break the task */
     }
   }
 
-  /** 超上限时先丢最早结束的，尽量不动排队中和在跑的 */
+  /** When over the limit, drop the earliest-finished first; avoid touching queued/running ones */
   function trim() {
     while (items.length > limit) {
       const index = items.findIndex((t) => t.status === 'done' || t.status === 'error');
@@ -44,8 +44,8 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
   }
 
   /**
-   * 建任务。meta 可带 status / source / kind / versionId…（外部任务直接建成 done）
-   * 返回的是内部对象，enqueue 要用同一个。
+   * Create a task. meta may include status / source / kind / versionId... (external tasks are created directly as done).
+   * Returns the internal object; enqueue must use the same one.
    */
   function add(meta = {}) {
     seq += 1;
@@ -63,7 +63,7 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
     return task;
   }
 
-  /** 只写真的变了的字段，进度一类高频更新不会刷屏 */
+  /** Only write fields that actually changed, so high-frequency updates like progress do not flood */
   function update(id, patch = {}) {
     const task = items.find((one) => one.id === id);
     if (!task) return null;
@@ -77,7 +77,7 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
     return task;
   }
 
-  /** 前面还有几个：在跑的算一个，排队的按入队顺序数 */
+  /** How many are ahead: the running one counts as one, queued ones count in enqueue order */
   function position(task) {
     if (!task || task.status !== 'queued') return 0;
     const at = waiting.findIndex((one) => one.task === task);
@@ -111,7 +111,7 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
       });
     } finally {
       running = null;
-      // 递归出栈是安全的：pump 不 await 自己
+      // Recursive pumping is safe: pump does not await itself
       pump();
     }
   }
@@ -122,14 +122,14 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
     return task;
   }
 
-  // ---------------------------------------------------------------- 外部任务
-  // Agent / CLI 自己跑 ComfyUI，但它会「播报」：开始、心跳、结束。
-  // 这样网页在渲染的 30-40 秒里就能看到「生成中…」，而不是等出图落地才补一条。
-  // 播报是尽力而为：服务器没开，CLI 照样出图，这条路径靠文件系统兜底。
+  // ---------------------------------------------------------------- External tasks
+  // Agents / the CLI run ComfyUI themselves, but they "announce": start, heartbeat, finish.
+  // This way the web UI sees "Generating..." during the 30-40 seconds of rendering, instead of adding a record only after the image lands.
+  // Announcements are best-effort: if the server is down the CLI still renders, and the filesystem path serves as fallback.
 
   const HEARTBEAT_TIMEOUT = 30000;
 
-  /** 开始：同一个 externalId 重复调用只认一条（CLI 可能重试） */
+  /** Start: repeated calls with the same externalId count as one (CLI may retry) */
   function announce(meta = {}) {
     if (meta.externalId) {
       const exists = items.find((one) => one.externalId === meta.externalId);
@@ -149,7 +149,7 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
     return clone(task);
   }
 
-  /** 心跳：只更新 lastSeen，不刷别的（进度不展示，留着给排查） */
+  /** Heartbeat: only update lastSeen, nothing else (progress is not shown, kept for debugging) */
   function beat(id, patch = {}) {
     return update(id, { lastSeen: now(), ...patch });
   }
@@ -169,10 +169,10 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
   }
 
   function fail(id, error) {
-    return update(id, { status: 'error', finishedAt: now(), lastSeen: now(), error: String(error || '失败') });
+    return update(id, { status: 'error', finishedAt: now(), lastSeen: now(), error: String(error || 'failed') });
   }
 
-  /** 外部任务失去联系（CLI 崩了 / 网络断了）→ 别让浮窗永远停在「生成中…」 */
+  /** External task lost contact (CLI crashed / network dropped) → do not leave the panel stuck on "Generating..." */
   function sweep() {
     const edge = Date.now() - HEARTBEAT_TIMEOUT;
     let touched = 0;
@@ -184,7 +184,7 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
       update(task.id, {
         status: 'error',
         finishedAt: now(),
-        error: '外部任务失去联系（CLI 可能中断了）',
+        error: 'External task lost contact (CLI may have been interrupted)',
       });
       touched += 1;
     }
@@ -200,10 +200,10 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
     finish,
     fail,
     sweep,
-    /** 最近一次事件序号（快照里带给客户端） */
+    /** Latest event sequence (sent to clients in snapshots) */
     lastSeq: () => eventSeq,
     position,
-    /** 按外部自己生成的 id 找回任务 */
+    /** Find a task by the id generated externally */
     byExternalId: (externalId) => {
       if (!externalId) return null;
       const task = items.find((one) => one.externalId === externalId);
@@ -213,19 +213,19 @@ export function createTasks({ emit = () => {}, limit = MAX_TASKS } = {}) {
       const task = items.find((one) => one.id === id);
       return task ? clone(task) : null;
     },
-    /** 新 → 旧 */
+    /** newest → oldest */
     list: (max = 50) => items.slice(-max).reverse().map(clone),
     active: () => items.filter((t) => t.status === 'queued' || t.status === 'running').length,
-    /** 这一页有没有在排队 / 在跑的 */
+    /** Does this page have anything queued or running? */
     activeFor: (project, page) =>
       items.some((t) => t.project === project && t.page === page && (t.status === 'queued' || t.status === 'running')),
-    /** 这个版本是不是某条任务产出的（用来给外部改动去重） */
+    /** Was this version produced by a task (used to dedupe external changes) */
     byVersion: (versionId) => {
       if (!versionId) return null;
       const task = items.find((t) => t.versionId === versionId);
       return task ? clone(task) : null;
     },
-    /** 这一页最近 15 秒有没有任务动过（外部归属去重用） */
+    /** Has any task touched this page in the last 15 seconds (for external attribution dedupe) */
     recentlyTouched: (project, page, withinMs = 15000) => {
       const edge = Date.now() - withinMs;
       return items.some((t) => {

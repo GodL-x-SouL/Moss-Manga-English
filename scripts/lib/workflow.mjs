@@ -1,7 +1,7 @@
-// 工作流文件管理：读写、校验、参数清单。
+// Workflow file management: read/write, validation, parameter list.
 //
-// 参数完全由占位符决定，这里不认识任何具体名字。
-// 工作流放在 <配置根>/workflows/，跟存档无关；没有内置模板、没有回退。
+// Params are determined entirely by placeholders; no specific names are hard-coded here.
+// Workflows live in <config root>/workflows/, independent of the archive; no built-in templates, no fallback.
 
 import { readFile, readdir, mkdir, writeFile, access } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
@@ -43,46 +43,46 @@ export async function listWorkflows(configDir) {
 
 export async function readWorkflow(configDir, name) {
   const safe = basename(String(name || ''));
-  if (!safe) throw new Error('还没有设置工作流：先用 `manga workflow save <你的 API JSON>` 导入一份');
+  if (!safe) throw new Error('No workflow configured yet: import one with `manga workflow save <your API JSON>`');
   const file = join(workflowsDir(configDir), safe);
   if (!(await exists(file))) {
     const available = (await listWorkflows(configDir)).map((w) => w.name);
     throw new Error(
-      `找不到工作流 ${safe}（找的是 ${file}）` + (available.length ? `；现有：${available.join(', ')}` : '；配置根里还没有任何工作流')
+      `Workflow ${safe} not found (looked at ${file})` + (available.length ? `; available: ${available.join(', ')}` : '; no workflows in the config root yet')
     );
   }
   return { name: safe, raw: await readFile(file, 'utf8'), file };
 }
 
-/** 校验：生图要 prompt/width/height，修图（带 {{image}} 的）要 prompt/image/seed */
+/** Validation: rendering needs prompt/width/height, editing (with {{image}}) needs prompt/image/seed */
 export function checkWorkflow(raw) {
   const desc = describeWorkflow(stripBom(String(raw)));
   if (!desc.ok) return { ok: false, kind: '', error: desc.error, nodeCount: 0, params: [], missing: [], warnings: [] };
 
   const names = new Set(desc.params.map((p) => p.name));
 
-  // {{image}} = 图生图（修图）工作流：画布尺寸由工作流自己定，但**种子必须可换**
-  // （种子写死 → 每次修图都在同一个种子上再修，输出会糊，必须在导入时就拦住）
+  // {{image}} = img2img (edit) workflow: canvas size is up to the workflow, but **the seed must be changeable**
+  // (a fixed seed → every edit re-edits the same seed and the output gets blurry; must block at import)
   if (names.has('image')) {
     const missing = ['prompt', 'image', 'seed'].filter((key) => !names.has(key));
     const warnings = [];
     if (missing.includes('seed')) {
-      warnings.push('没有 {{seed}}：种子写死，连续修图会复用同一颗种子，输出明显发糊');
+      warnings.push('No {{seed}}: the seed is fixed, consecutive edits reuse the same seed and the output becomes visibly blurry');
     }
     return { ok: missing.length === 0, kind: 'edit', error: '', nodeCount: desc.nodeCount, params: desc.params, missing, warnings };
   }
 
   const missing = ['prompt', 'width', 'height'].filter((key) => !names.has(key));
   const warnings = [];
-  if (missing.includes('prompt')) warnings.push('没有 {{prompt}}：生成的图不会带分格布局');
-  if (missing.includes('width')) warnings.push('没有 {{width}}：宽度写死，改不了画布');
-  if (missing.includes('height')) warnings.push('没有 {{height}}：高度写死，改不了画布');
-  if (!names.has('seed')) warnings.push('没有 {{seed}}：没法记录 seed');
+  if (missing.includes('prompt')) warnings.push('No {{prompt}}: generated images will not have panel layout');
+  if (missing.includes('width')) warnings.push('No {{width}}: width is fixed, canvas cannot be changed');
+  if (missing.includes('height')) warnings.push('No {{height}}: height is fixed, canvas cannot be changed');
+  if (!names.has('seed')) warnings.push('No {{seed}}: cannot record the seed');
 
   return { ok: missing.length === 0, kind: 'render', error: '', nodeCount: desc.nodeCount, params: desc.params, missing, warnings };
 }
 
-/** 保存工作流，并把占位符里的默认值抄一份出来（调用方写进 config.params） */
+/** Save a workflow and copy out default values from placeholders (caller writes them into config.params) */
 export async function saveWorkflow(configDir, source, name = 'default.json') {
   const rawText =
     typeof source === 'string' && source.trim().startsWith('{') ? source : await readFile(resolve(String(source)), 'utf8');
@@ -98,16 +98,16 @@ export async function saveWorkflow(configDir, source, name = 'default.json') {
   return { name: safe, ...checkWorkflow(text), raw: text, desc, defaults: collectDefaults(text) };
 }
 
-/** 自动参数：永远由代码填，不进表单 */
+/** Automatic params: always filled by code, never shown in forms */
 export const AUTO_PARAMS = ['prompt', 'width', 'height', 'seed', 'image'];
 
-/** 只组装自动项；用户参数由调用方从 config.params / project.params 合并 */
+/** Assemble only automatic params; caller merges user params from config.params / project.params */
 export function buildValues({ page, opts = {} }) {
   const [width, height] = page.size;
   return { prompt: '', width, height, seed: pickSeed(opts.seed) };
 }
 
-/** 没给就随机：同一页连续出图才有变化 */
+/** Random when not given, so consecutive renders of the same page vary */
 export function pickSeed(value) {
   if (value === '' || value === undefined || value === null) return Math.floor(Math.random() * 2 ** 31);
   const n = Number(value);
@@ -120,13 +120,13 @@ export function fillWorkflow(raw, values) {
   try {
     graph = JSON.parse(stripBom(String(raw)));
   } catch (err) {
-    throw new Error(`工作流 JSON 解析失败：${err.message}`);
+    throw new Error(`Failed to parse workflow JSON: ${err.message}`);
   }
   try {
     return fillGraph(graph, values);
   } catch (err) {
     if (err instanceof MissingParam) {
-      throw new Error(`工作流需要参数 {{${err.param}}}，但没有值也没有默认值。用 \`manga config set params.${err.param}=值\` 提供。`);
+      throw new Error(`Workflow needs param {{${err.param}}} but has no value and no default. Provide it with \`manga config set params.${err.param}=value\`.`);
     }
     throw err;
   }

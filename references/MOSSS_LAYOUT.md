@@ -1,11 +1,11 @@
-﻿# MOSS Layout JSON 规范（原版）
+﻿# MOSS Layout JSON Specification (Original)
 
-MOSS-Image 的布局提示词格式。这里照录官方规范，用于理解编译产物；日常画漫画不需要手写，`compile` 会生成它。
+The layout prompt format for MOSS-Image. The official spec is reproduced here to help understand the compiler output; you don't need to write it by hand in daily manga work—`compile` generates it.
 
-适用：文字必须落在指定位置、画布要切多格、元素相对位置必须固定、要在已有构图上做增减或换字。
-画面复杂但不需要控位时，用普通 caption，不需要 Layout。
+Use it when: text must land at specified positions, the canvas must be split into multiple panels, element positions must be fixed relative to each other, or you need to add/remove/change text on an existing composition.
+When the image is complex but doesn't need position control, use a plain caption; no Layout needed.
 
-## 结构
+## Structure
 
 ```json
 {
@@ -20,116 +20,116 @@ MOSS-Image 的布局提示词格式。这里照录官方规范，用于理解编
   },
   "items": [
     { "label": "object", "caption": "……", "bbox": [176, 224, 800, 864] },
-    { "label": "text", "caption": "……", "text": "把日常，过成诗。", "bbox": [928, 272, 1408, 448] }
+    { "label": "text", "caption": "……", "text": "Make poetry out of everyday life.", "bbox": [928, 272, 1408, 448] }
   ]
 }
 ```
 
-上面是草稿形态（左上原点）。最终交付用文末的单行形态。
+The above is the draft form (top-left origin). The final deliverable uses the single-line form at the end of this document.
 
-## 字段白名单
+## Field Whitelist
 
-不得增减字段。
+No fields may be added or removed.
 
-| 字段 | 位置 | 必填 | 取值 |
-|---|---|---|---|
-| `width` `height` | 根 | 是 | 正整数，16 的倍数，等于出图尺寸 |
-| `bbox_coord_space` | 根 | 是 | 固定 `"abs"`（左上角原点） |
-| `bbox_format` | 根 | 是 | 固定 `"xyxy"` |
-| `summary.caption` | summary | 是 | 整图描述，非空 |
-| `summary.meta` | summary | 否 | 字符串数组，媒介/品类，1–4 个 |
-| `summary.canvas` | summary | 否 | `single` / `multi_panel` / `collage` |
-| `summary.palette` | summary | 否 | 十六进制色值数组，3–5 个 |
-| `items` | 根 | 是 | 非空扁平数组 |
-| `label` | item | 是 | 仅 `object` / `character` / `text` |
-| `caption` | item | 是 | 该元素可见外观，非空 |
-| `bbox` | item | 是 | 四个数 `[x1,y1,x2,y2]`，左上角原点 |
-| `text` | item | `text` 项必填 | 要渲染的确切字符 |
-| `tags` | item | 否 | 字符串数组 |
-| `palette` | item | 否 | 十六进制色值数组 |
+| Field              | Location | Required | Value                                                      |
+| ------------------ | -------- | -------- | ---------------------------------------------------------- |
+| `width` `height`   | Root     | Yes      | Positive integer, multiple of 16, equal to the output size  |
+| `bbox_coord_space` | Root     | Yes      | Fixed `"abs"` (top-left origin)                             |
+| `bbox_format`      | Root     | Yes      | Fixed `"xyxy"`                                              |
+| `summary.caption`  | summary  | Yes      | Description of the whole image, non-empty                   |
+| `summary.meta`     | summary  | No       | String array, medium/genre, 1–4 items                       |
+| `summary.canvas`   | summary  | No       | `single` / `multi_panel` / `collage`                        |
+| `summary.palette`  | summary  | No       | Array of hex color values, 3–5                              |
+| `items`            | Root     | Yes      | Non-empty flat array                                        |
+| `label`            | item     | Yes      | Only `object` / `character` / `text`                        |
+| `caption`          | item     | Yes      | The element's visible appearance, non-empty                 |
+| `bbox`             | item     | Yes      | Four numbers `[x1,y1,x2,y2]`, top-left origin               |
+| `text`             | item     | Required for `text` items | The exact characters to render                    |
+| `tags`             | item     | No       | String array                                                |
+| `palette`          | item     | No       | Array of hex color values                                   |
 
-## 硬性约束
+## Hard Constraints
 
-- 不写 `children`、`parent`、`id`、`elements`、`scene_type`、`gen_brief`、`must_not` 或任何说明字段；未知字段会被拒绝
-- `label` 只有三个值。分格区域写成 `object`，在 caption 里说明是第几格
-- `items` 必须扁平，不能嵌套
-- `bbox` 必须 `x1<x2`、`y1<y2`，且落在 `0..width` / `0..height` 内
-- 多个元素共用或重叠同一个 box 是允许的
-- box 是摆放标注，不是要画出来的边框或贴纸底，caption 里不要写「带边框的框」
-- 每个 item 的 caption 只描述该元素本身；整图风格、光线、色调写在 `summary.caption`
+- Don't write `children`, `parent`, `id`, `elements`, `scene_type`, `gen_brief`, `must_not`, or any explanatory fields; unknown fields are rejected
+- `label` has only three values. Write panel areas as `object`, and state which panel number it is in the caption
+- `items` must be flat; no nesting
+- `bbox` must satisfy `x1<x2` and `y1<y2`, and fall within `0..width` / `0..height`
+- Multiple elements sharing or overlapping the same box is allowed
+- A box is a placement annotation, not a border or sticker backing to be drawn; don't write "a frame with a border" in the caption
+- Each item's caption describes only that element; overall image style, lighting, and color tone go in `summary.caption`
 
 ## canvas
 
-只填 `single` / `multi_panel` / `collage`，默认 `single`。
+Only `single` / `multi_panel` / `collage` are allowed; defaults to `single`.
 
-| 值 | 含义 |
-|---|---|
-| `single` | 整张画布一幅画面，绝大多数情况 |
-| `multi_panel` | 画布切成多格，用于分镜、前后对比、多镜头并列 |
-| `collage` | 多个素材拼贴叠放，允许不规则边界和穿插 |
+| Value          | Meaning                                                                        |
+| -------------- | ------------------------------------------------------------------------------ |
+| `single`       | One image across the whole canvas; the vast majority of cases                  |
+| `multi_panel`  | Canvas split into multiple panels, for storyboards, before/after comparisons, side-by-side shots |
+| `collage`      | Multiple assets collaged and layered, allowing irregular edges and interleaving |
 
-它只描述组织方式，不做排版：所有 `bbox` 永远在同一套坐标里，`canvas` 不会自动分栏。需要分格时自己给每个区域写 bbox，并在 `summary.caption` 写明格数与分隔方式。
+It only describes the organization, not the layout: all `bbox` values are always in the same coordinate space, and `canvas` doesn't automatically create columns. When you need panels, write a bbox for each area yourself and state the number of panels and how they're separated in `summary.caption`.
 
 ## tags
 
-只放在 item 上，`summary` 里不能有。
+Only on items; `summary` must not have them.
 
-作用是：这个元素容易被画错时，用短词点明它是什么。用于 UI 部件、具体角色、特定器物、特殊材质、界面文字类型。
+Purpose: when an element is easy to draw wrong, use short words to say what it is. Used for UI components, specific characters, specific objects, special materials, and types of interface text.
 
-- 3–6 个短词，全小写英文，多词用下划线（`health_bar`、`open_field`）
-- 只标身份，不重复 caption，不写形容词堆
-- 身份清楚就不要写，把长度留给 caption
-- `text` 项可以用它标注文字性质（`ui_text`、`calligraphy`）
+- 3–6 short words, all lowercase English; use underscores for multi-word terms (`health_bar`, `open_field`)
+- Only label identity; don't repeat the caption or pile on adjectives
+- If the identity is clear, omit it and save the length for the caption
+- `text` items can use it to mark the nature of the text (`ui_text`, `calligraphy`)
 
 ## palette
 
-只在颜色是硬要求时写。
+Only write it when color is a hard requirement.
 
-- 十六进制大写 `#RRGGBB`，3–5 个，按面积从大到小
-- `summary.palette` 写整图主色；`item.palette` 写该元素局部色
-- `text` 项固定两个值：文字色 + 底色（无底色时用背景主色代替）
-- 普通题材省略这个字段
+- Uppercase hex `#RRGGBB`, 3–5 values, ordered by area from largest to smallest
+- `summary.palette` is the main colors of the whole image; `item.palette` is the local colors of that element
+- `text` items take exactly two values: text color + background color (use the main background color if there's no background)
+- Omit this field for ordinary subjects
 
-## 坐标换算
+## Coordinate Conversion
 
-先在左上角原点下算好 `[x1,y1,x2,y2]`，交付时换算成中心原点。
+First compute `[x1,y1,x2,y2]` with the top-left origin, then convert to the center origin for delivery.
 
-宽 W、高 H，最终坐标为 `[y_min, x_min, y_max, x_max]`：
+With width W and height H, the final coordinates are `[y_min, x_min, y_max, x_max]`:
 
 ```
 y_min = y1 - H/2      x_min = x1 - W/2
 y_max = y2 - H/2      x_max = x2 - W/2
 ```
 
-- 用整数除法，`W/2`、`H/2` 取整（1024 → 512，1536 → 768）
-- `x1`、`y1` 向下取整，`x2`、`y2` 向上取整，再减中心，box 只会略大不会切内容
-- 输出必须是整数
+- Use integer division: round `W/2` and `H/2` (1024 → 512, 1536 → 768)
+- Round `x1` and `y1` down, `x2` and `y2` up, then subtract the center; the box will only be slightly larger and won't cut off content
+- Output must be integers
 
-例：1536×1024，杯子 `[176,224,800,864]` → `[-288,-592,352,32]`
+Example: 1536×1024, cup `[176,224,800,864]` → `[-288,-592,352,32]`
 
-## 输出形态
+## Output Form
 
-单行紧凑 JSON，字段顺序固定为 `summary`、`items`、`bbox_coord_space`、`bbox_format`，写 `abs_centralized` 与 `yxyx`，**不带 `width` / `height`**。
+Single-line compact JSON, with field order fixed as `summary`, `items`, `bbox_coord_space`, `bbox_format`; write `abs_centralized` and `yxyx`, **without `width` / `height`**.
 
 ```json
-{"summary":{"meta":["product campaign"],"canvas":"single","caption":"…","palette":["#F2E8DA","#8A7A66","#3B2E24"]},"items":[{"label":"object","caption":"…","bbox":[-288,-592,352,32],"tags":["ceramic_cup"],"palette":["#F2E8DA"]},{"label":"text","caption":"…","text":"把日常，过成诗。","bbox":[-240,160,-64,640],"palette":["#1F3D2B","#F2E8DA"]}],"bbox_coord_space":"abs_centralized","bbox_format":"yxyx"}
+{"summary":{"meta":["product campaign"],"canvas":"single","caption":"…","palette":["#F2E8DA","#8A7A66","#3B2E24"]},"items":[{"label":"object","caption":"…","bbox":[-288,-592,352,32],"tags":["ceramic_cup"],"palette":["#F2E8DA"]},{"label":"text","caption":"…","text":"Make poetry out of everyday life.","bbox":[-240,160,-64,640],"palette":["#1F3D2B","#F2E8DA"]}],"bbox_coord_space":"abs_centralized","bbox_format":"yxyx"}
 ```
 
-需要「草稿 / 可编辑版」时才输出左上原点的 `abs` / `xyxy` 版本，并保留 `width` / `height`。
+Only output the top-left-origin `abs` / `xyxy` version when a "draft / editable version" is needed, keeping `width` / `height`.
 
-## 交付前检查
+## Pre-delivery Checklist
 
-- 每个 box 反算回左上原点后仍在画布内
-- box 之间没有压住不该压的文字
-- 主标题字号明显大于副文案，文字色与背景对比足够
-- 所有坐标为整数，字段名与 `label` 取值都在白名单内
-- 单行 JSON 能解析，`text` 里的换行是 `\n` 而不是真实断行
+- Every box, when converted back to the top-left origin, still falls within the canvas
+- No box covers text that shouldn't be covered
+- The main title is noticeably larger than sub-copy, and text color contrasts sufficiently with the background
+- All coordinates are integers, and field names and `label` values are within the whitelist
+- The single-line JSON parses, and line breaks in `text` are `\n` rather than real newlines
 
-## 与本题目的关系
+## Relation to This Project
 
-本工具直接产出「单行形态」：
+This tool directly produces the "single-line form":
 
-- 页面坐标用左上原点 `[x1,y1,x2,y2]`，`core/manga-doc.mjs` 的 `toMoss()` 负责换成中心原点
-- `label` 由类型定义决定（面板 → `object`，文字 → `text`，原生项可指定）
-- `tags` / `palette` 在页面 item 上写，编译时原样透传
-- `summary` 由 `config/manga.mjs` 的 `buildSummary` 生成
+- Page coordinates use the top-left origin `[x1,y1,x2,y2]`; `toMoss()` in `core/manga-doc.mjs` handles conversion to the center origin
+- `label` is determined by the type definition (panel → `object`, text → `text`, native items can specify it)
+- `tags` / `palette` are written on page items and passed through unchanged at compile time
+- `summary` is generated by `buildSummary` in `config/manga.mjs`

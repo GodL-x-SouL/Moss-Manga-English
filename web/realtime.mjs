@@ -1,13 +1,13 @@
-// 刷新的唯一协调者：所有「该不该重新拉」的判断只在这里。
+// The one refresh coordinator: all "should we refetch?" decisions live here.
 //
-// 四个来源，一个 pending，一个 flush：
-//   1. task 事件（权威）   —— 出图完成带 versionId，不依赖文件系统，最快也最可靠
-//   2. archive 事件        —— Agent 直接改页面 JSON（rev/mtime 比较）
-//   3. resync / 重连       —— 服务器文件监听器重建、SSE 断过，整体重拉
-//   4. /api/revision 轮询  —— 兜底，防 fs.watch 漏事件
+// Four sources, one pending flag, one flush:
+//   1. task events (authoritative) -- completion carries a versionId; no filesystem dependency, fastest and most reliable
+//   2. archive events -- Agent edits page JSON directly (rev/mtime comparison)
+//   3. resync / reconnect -- server file watcher rebuilt or SSE dropped: full refetch
+//   4. /api/revision polling -- fallback in case fs.watch misses events
 //
-// 为什么之前会「有时候不刷新」：pending 一旦被 dirty/saving 挡住，只等下一次保存来冲；
-// 用户不再编辑就永远挂着。现在除了保存后冲一次，还挂 1 秒的重试定时器。
+// Why refreshes used to be flaky: once pending was blocked by dirty/saving, it only flushed on the next save;
+// if the user stopped editing, it stayed stuck forever. Now there is also a 1-second retry timer.
 
 import { api, useEffect, useRef } from './lib.mjs';
 import { onArchive, onResync, onTask, useTasks } from './tasks.mjs';
@@ -29,7 +29,7 @@ const DEBOUNCE_MS = 120;
  * @param {(id: string) => void} options.reloadVersions
  * @param {() => void} [options.refreshProject]
  * @param {() => void} [options.refreshPages]
- * @returns {() => void} flushPending：保存完成后调用
+ * @returns {() => void} flushPending: call after saving
  */
 export function useLivePage(options) {
   const optionsRef = useRef(options);
@@ -40,7 +40,7 @@ export function useLivePage(options) {
   const debounce = useRef(null);
   const { epoch } = useTasks();
 
-  /** 真的去拉。返回是否拉成功（被 dirty/saving 挡住时返回 false） */
+  /** Actually refetch. Returns whether it succeeded (false when blocked by dirty/saving) */
   const flushNow = useRef(() => {
     const now = optionsRef.current;
     if (!now.pageId) return true;
@@ -56,7 +56,7 @@ export function useLivePage(options) {
 
   const hasPending = () => pending.current.page || pending.current.versions || pending.current.project;
 
-  /** 排队一次刷新：被挡住就挂重试，不会永远卡住 */
+  /** Queue one refresh: if blocked, schedule a retry so it never gets stuck */
   const flushPending = useRef(() => {
     if (debounce.current) clearTimeout(debounce.current);
     debounce.current = setTimeout(() => {
@@ -81,7 +81,7 @@ export function useLivePage(options) {
     }, DEBOUNCE_MS);
   }).current;
 
-  // ---- 1. 任务事件：出图完成 → 直接拉版本，不等文件系统
+  // ---- 1. Task events: on completion, fetch the version directly without waiting for the filesystem
   useEffect(() => {
     return onTask((task) => {
       if (task.project !== optionsRef.current.projectId) return;
@@ -93,7 +93,7 @@ export function useLivePage(options) {
     });
   }, [flushPending]);
 
-  // ---- 2. 磁盘事件
+  // ---- 2. Disk events
   useEffect(() => {
     return onArchive((change) => {
       const items = (change?.items || []).filter((item) => item.project === optionsRef.current.projectId);
@@ -102,7 +102,7 @@ export function useLivePage(options) {
       const current = optionsRef.current.pageRef?.current;
       const pageHit = items.find((item) => item.kind === 'page' && item.page === current?.id);
       if (pageHit) {
-        // rev 覆盖「走 savePage 的写」；mtime 覆盖「直接改 JSON」（rev 不变）
+        // rev covers writes via savePage; mtime covers direct JSON edits (rev unchanged)
         const newerRev = Number(pageHit.rev || 0) > Number(current?.rev || 0);
         const newerMtime = Number(pageHit.mtime || 0) > Number(optionsRef.current.mtimeRef?.current || 0);
         if (newerRev || newerMtime) pending.current.page = true;
@@ -115,7 +115,7 @@ export function useLivePage(options) {
     });
   }, [flushPending]);
 
-  // ---- 3. 服务器要求整体重拉
+  // ---- 3. Server requested a full refetch
   useEffect(() => {
     return onResync(() => {
       pending.current = { page: true, versions: true, project: true };
@@ -123,7 +123,7 @@ export function useLivePage(options) {
     });
   }, [flushPending]);
 
-  // ---- SSE 重连（epoch 变）：断线期间可能什么都错过，整体重拉
+  // ---- SSE reconnect (epoch changed): we may have missed everything while offline, so refetch all
   const seenEpoch = useRef(epoch);
   useEffect(() => {
     if (epoch === seenEpoch.current) return;
@@ -133,7 +133,7 @@ export function useLivePage(options) {
     flushPending();
   }, [epoch, flushPending]);
 
-  // ---- 4. 指纹轮询兜底
+  // ---- 4. Fingerprint polling fallback
   useEffect(() => {
     let last = '';
     const check = async () => {
@@ -162,7 +162,7 @@ export function useLivePage(options) {
     };
   }, [flushPending]);
 
-  // 卸载时把定时器收干净
+  // Clean up timers on unmount
   useEffect(() => {
     return () => {
       if (debounce.current) clearTimeout(debounce.current);

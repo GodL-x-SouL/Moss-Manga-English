@@ -1,12 +1,12 @@
-// 全局设置弹窗：ComfyUI + 工作流 + **由占位符生成**的参数表单。
-// 代码不认识 steps/cfg/lora 这些名字——工作流里有什么占位符，就渲染什么输入框。
+// Global settings modal: ComfyUI + workflows + parameter forms generated from placeholders.
+// No hard-coded names like steps/cfg/lora -- whatever placeholders the workflow has, that is what gets rendered.
 
 import { html, api, apiPut, useState, useEffect, toast } from '../lib.mjs';
 
-/** 这几个永远由代码填，不进表单 */
+/** These are always filled by code, not shown in the form */
 const AUTO = ['prompt', 'width', 'height', 'seed', 'image'];
 
-/** 修图工作流只认这三个占位符：参考图 + 指令 + 种子（种子写死会让连续修图发糊） */
+/** The edit workflow only needs three placeholders: image + prompt + seed (a fixed seed makes successive edits blurry) */
 const EDIT_NEEDS = ['prompt', 'image', 'seed'];
 
 export default function SettingsModal({ open, config, onClose, onSaved }) {
@@ -53,7 +53,7 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
       .catch(() => setWf({ raw: '', params: [], ok: false, missing: [] }));
   }, [open, form?.workflow?.name]);
 
-  // 修图工作流：只检查 {{prompt}} 和 {{image}}，参数表单不跟它走
+  // Edit workflow: only checks {{prompt}} and {{image}}; its param form is not used
   useEffect(() => {
     if (!open) return;
     const name = form?.edit?.name;
@@ -66,7 +66,7 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
         const names = new Set((data.params || []).map((p) => p.name));
         setWfEdit({ params: data.params || [], missing: EDIT_NEEDS.filter((key) => !names.has(key)) });
       })
-      .catch(() => setWfEdit({ params: [], missing: EDIT_NEEDS, error: '读不到这个工作流' }));
+      .catch(() => setWfEdit({ params: [], missing: EDIT_NEEDS, error: 'Could not load this workflow' }));
   }, [open, form?.edit?.name]);
 
   if (!open || !form) return null;
@@ -89,7 +89,7 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
     setStatus(null);
     try {
       const res = await api('/api/comfy/models');
-      setStatus(res.ok ? { ok: true, message: '连接正常' } : { ok: false, message: res.message || '连不上' });
+      setStatus(res.ok ? { ok: true, message: 'Connected' } : { ok: false, message: res.message || 'Cannot connect' });
     } catch (err) {
       setStatus({ ok: false, message: err.message });
     } finally {
@@ -107,7 +107,7 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
         params: form.params || {},
       });
       onSaved?.(saved);
-      toast('已保存');
+      toast('Saved');
       onClose?.();
     } catch (err) {
       toast(err.message, 'bad');
@@ -123,7 +123,7 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
       setForm({ ...form, workflow: { ...form.workflow, name: res.name } });
       const savedCfg = await apiPut('/api/config', { workflow: { name: res.name } });
       onSaved?.(savedCfg);
-      toast(`已保存 ${res.name}（${res.params?.length || 0} 个占位符）`);
+      toast(`Saved ${res.name} (${res.params?.length || 0} placeholders)`);
     } catch (err) {
       toast(err.message, 'bad');
     } finally {
@@ -134,9 +134,9 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
   return html`<div class="modal-mask" onClick=${(e) => e.target === e.currentTarget && onClose?.()}>
     <div class="modal wide">
       <header>
-        设置
+        Settings
         <div class="spacer" style="flex:1"></div>
-        <button class="btn sm ghost" onClick=${onClose}>关闭</button>
+        <button class="btn sm ghost" onClick=${onClose}>Close</button>
       </header>
       <div class="body">
         <section class="panel-box">
@@ -144,16 +144,16 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
           <div class="body">
             <div class="row2">
               <div class="field">
-                <label>服务地址</label>
+                <label>Service URL</label>
                 <input class="input" value=${form.comfy.url} placeholder="http://127.0.0.1:8188" onInput=${(e) => patchComfy({ url: e.currentTarget.value })} />
               </div>
               <div class="field">
-                <label>单张超时（毫秒）</label>
+                <label>Per-image timeout (ms)</label>
                 <input class="input" type="number" value=${form.comfy.timeoutMs} onInput=${(e) => patchComfy({ timeoutMs: Number(e.currentTarget.value) || 180000 })} />
               </div>
             </div>
             <div class="row">
-              <button class="btn" disabled=${busy === 'comfy'} onClick=${testComfy}>${busy === 'comfy' ? '测试中…' : '测试连接'}</button>
+              <button class="btn" disabled=${busy === 'comfy'} onClick=${testComfy}>${busy === 'comfy' ? 'Testing...' : 'Test Connection'}</button>
               ${status ? html`<div class="status ${status.ok ? 'ok' : 'bad'}">${status.ok ? 'OK' : 'FAIL'} · ${status.message}</div>` : null}
             </div>
           </div>
@@ -161,8 +161,8 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
 
         <section class="panel-box">
           <header>
-            生图工作流（MOSS）
-            ${form.workflow.name ? html`<span class="tag">${form.workflow.name}</span>` : html`<span class="tag" style="background:var(--danger);color:#fff">未设置</span>`}
+            Generation workflow (MOSS)
+            ${form.workflow.name ? html`<span class="tag">${form.workflow.name}</span>` : html`<span class="tag" style="background:var(--danger);color:#fff">Not set</span>`}
           </header>
           <div class="body">
             <div class="row">
@@ -171,27 +171,27 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
                 value=${form.workflow.name || ''}
                 onChange=${(e) => setForm({ ...form, workflow: { ...form.workflow, name: e.currentTarget.value } })}
               >
-                <option value="">（未选择）</option>
-                ${workflows.map((w) => html`<option value=${w.name}>${w.name}${w.ok ? '' : '（缺占位符）'}</option>`)}
+                <option value="">(none selected)</option>
+                ${workflows.map((w) => html`<option value=${w.name}>${w.name}${w.ok ? '' : '(missing placeholders)'}</option>`)}
               </select>
             </div>
-            ${wf.missing?.length ? html`<div class="status bad">缺占位符：${wf.missing.map((m) => `{{${m}}}`).join('、')}</div>` : null}
+            ${wf.missing?.length ? html`<div class="status bad">Missing placeholders: ${wf.missing.map((m) => `{{${m}}}`).join(', ')}</div>` : null}
             <div class="row wrap">
               ${(wf.params || []).map((p) => html`<span class="chip ghost">{{${p.name}}}</span>`)}
-              ${(wf.params || []).length ? null : html`<span class="hint">还没有占位符。</span>`}
+              ${(wf.params || []).length ? null : html`<span class="hint">No placeholders yet.</span>`}
             </div>
             <details>
-              <summary class="hint" style="cursor:pointer">查看 / 替换工作流 JSON（一般由 Agent 改）</summary>
+              <summary class="hint" style="cursor:pointer">View / replace workflow JSON (usually edited by the Agent)</summary>
               <textarea
                 class="textarea"
                 style="min-height:140px;margin-top:8px;font-family:var(--mono);font-size:11px"
                 value=${wf.raw}
-                placeholder="粘贴 ComfyUI「导出 (API)」的 JSON；要暴露的参数写成 {{名字:默认值}}"
+                placeholder="Paste ComfyUI 'Export (API)' JSON; expose a param as {{name:default}}"
                 onInput=${(e) => setWf({ ...wf, raw: e.currentTarget.value })}
               ></textarea>
               <div class="row">
                 <div class="spacer"></div>
-                <button class="btn" disabled=${busy === 'wf'} onClick=${saveWorkflow}>${busy === 'wf' ? '保存中…' : '保存工作流'}</button>
+                <button class="btn" disabled=${busy === 'wf'} onClick=${saveWorkflow}>${busy === 'wf' ? 'Saving...' : 'Save Workflow'}</button>
               </div>
             </details>
           </div>
@@ -199,8 +199,8 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
 
         <section class="panel-box">
           <header>
-            修图工作流（图片编辑）
-            ${form.edit?.name ? html`<span class="tag">${form.edit.name}</span>` : html`<span class="tag">不用修图</span>`}
+            Edit workflow (image editing)
+            ${form.edit?.name ? html`<span class="tag">${form.edit.name}</span>` : html`<span class="tag">No edit workflow</span>`}
           </header>
           <div class="body">
             <div class="row">
@@ -209,25 +209,25 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
                 value=${form.edit?.name || ''}
                 onChange=${(e) => setForm({ ...form, edit: { ...(form.edit || {}), name: e.currentTarget.value } })}
               >
-                <option value="">（不用修图）</option>
+                <option value="">(no edit workflow)</option>
                 ${workflows.map((w) => html`<option value=${w.name}>${w.name}</option>`)}
               </select>
             </div>
             ${wfEdit.missing?.length
               ? html`<div class="status bad">
-                  缺占位符：${wfEdit.missing.map((m) => `{{${m}}}`).join('、')}。编辑工作流要替换三处：LoadImage 的 image 写成
-                  {{image}}，提示词节点写成 {{prompt}}，KSampler 的 seed 写成 {{seed}}（种子写死会让连续修图发糊）。
+                  Missing placeholders: ${wfEdit.missing.map((m) => `{{${m}}}`).join(', ')}. The edit workflow must replace three spots: set LoadImage's image to
+                  {{image}}, the prompt node to {{prompt}}, and KSampler's seed to {{seed}} (a fixed seed makes successive edits blurry).
                 </div>`
               : null}
             <div class="row wrap">
               ${(wfEdit.params || []).map((p) => html`<span class="chip ghost">{{${p.name}}}</span>`)}
             </div>
-            <div class="hint">修图拿这一页当前那一版当参考图，结果存成新版本；尺寸、步数、模型全部按工作流本身。</div>
+            <div class="hint">Editing uses the page's current version as reference and saves the result as a new version; size, steps, and model all come from the workflow.</div>
           </div>
         </section>
 
         <section class="panel-box">
-          <header>工作流参数</header>
+          <header>Workflow parameters</header>
           <div class="body">
             ${editable.length
               ? html`<div class="param-grid">
@@ -238,7 +238,7 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
                         class="input"
                         type=${p.type === 'number' ? 'number' : 'text'}
                         value=${valueOf(p)}
-                        placeholder=${p.hasDefault ? `默认：${p.defaultValue}` : '没有默认值，必填'}
+                        placeholder=${p.hasDefault ? `Default: ${p.defaultValue}` : 'No default; required'}
                         onInput=${(e) => {
                           const raw = e.currentTarget.value;
                           if (raw === '') return setParam(p.name, undefined);
@@ -250,21 +250,21 @@ export default function SettingsModal({ open, config, onClose, onSaved }) {
                     </div>`
                   )}
                 </div>`
-              : html`<span class="hint">${form.workflow.name ? '这个工作流没有需要填的参数。' : '先选工作流。'}</span>`}
+              : html`<span class="hint">${form.workflow.name ? 'This workflow has no parameters to fill.' : 'Select a workflow first.'}</span>`}
             ${autoParams.length
               ? html`<div class="row wrap">
-                  <span class="hint">代码自动填：</span>
+                  <span class="hint">Auto-filled by code:</span>
                   ${autoParams.map((p) => html`<span class="chip ghost">{{${p.name}}}</span>`)}
                 </div>`
               : null}
           </div>
         </section>
 
-        <div class="hint mono">存档：${config?.archive || ''}</div>
+        <div class="hint mono">Archive: ${config?.archive || ''}</div>
       </div>
       <footer>
-        <button class="btn ghost" onClick=${onClose}>取消</button>
-        <button class="btn inv" disabled=${busy === 'save'} onClick=${save}>${busy === 'save' ? '保存中…' : '保存'}</button>
+        <button class="btn ghost" onClick=${onClose}>Cancel</button>
+        <button class="btn inv" disabled=${busy === 'save'} onClick=${save}>${busy === 'save' ? 'Saving...' : 'Save'}</button>
       </footer>
     </div>
   </div>`;

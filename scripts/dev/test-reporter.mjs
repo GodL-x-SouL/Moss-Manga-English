@@ -1,4 +1,4 @@
-// 播报器自测：用进程内假服务器，验证「报文对不对、服务器不在会不会拖后腿」。
+// Reporter self-test: use an in-process fake server to verify the payloads are correct and that an absent server does not slow things down.
 //   node scripts/dev/test-reporter.mjs
 
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ const test = async (name, fn) => {
   }
 };
 
-/** 假服务器：记下收到的报文，start 返回固定 id */
+/** Fake server: record received payloads; start returns a fixed id */
 async function fakeServer() {
   const calls = [];
   const server = createServer((req, res) => {
@@ -49,16 +49,16 @@ async function fakeServer() {
   return { server, port, calls, url: `http://127.0.0.1:${port}` };
 }
 
-await test('start / beat / done 的报文形状对', async () => {
+await test('start / beat / done payload shapes are correct', async () => {
   const fake = await fakeServer();
   try {
     const reporter = await createReporter({ dir: '/nonexistent', enabled: true });
-    // 直接指定地址，跳过 server.json 发现
+    // Specify the address directly, skipping server.json discovery
     const reporter2 = await createReporter({ dir: '/nonexistent' });
-    // 用环境变量指到假服务器
+    // Point to the fake server via env var
     process.env.MOSS_SERVER = fake.url;
     const r = await createReporter({ dir: '/nonexistent' });
-    const id = await r.start({ project: 'proj-x', page: 'p01', index: 1, title: '首页', kind: 'render' });
+    const id = await r.start({ project: 'proj-x', page: 'p01', index: 1, title: 'Home', kind: 'render' });
     assert.equal(id, 't_fake_1');
     r.tick(42);
     await r.done({ versionId: 'v009', image: '/media/proj-x/x.png', seed: 123 });
@@ -79,13 +79,13 @@ await test('start / beat / done 的报文形状对', async () => {
   }
 });
 
-await test('fail 会把原因带上', async () => {
+await test('fail includes the reason', async () => {
   const fake = await fakeServer();
   process.env.MOSS_SERVER = fake.url;
   try {
     const r = await createReporter({ dir: '/nonexistent' });
     await r.start({ project: 'p', page: 'p01', kind: 'edit' });
-    await r.fail(new Error('连不上 ComfyUI'));
+    await r.fail(new Error('Cannot reach ComfyUI'));
     const failed = fake.calls.find((c) => c.op === 'fail');
     assert.equal(failed.id, 't_fake_1');
     assert.match(failed.error, /ComfyUI/);
@@ -95,26 +95,26 @@ await test('fail 会把原因带上', async () => {
   }
 });
 
-await test('服务器不在：立刻退化成 noop，不抛错、不拖时间', async () => {
+await test('server absent: immediately degrade to noop, no throw, no delay', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'moss-reporter-'));
-  // 指向一个肯定没监听的端口
+  // Point to a port that is definitely not listening
   await writeFile(join(dir, 'server.json'), JSON.stringify({ url: 'http://127.0.0.1:9', port: 9 }), 'utf8');
   try {
     const started = Date.now();
     const r = await createReporter({ dir });
     const elapsed = Date.now() - started;
-    assert.ok(elapsed < 1200, `探活不该超过 1.2 秒，实际 ${elapsed}ms`);
+    assert.ok(elapsed < 1200, `health probe should not exceed 1.2s, got ${elapsed}ms`);
     const id = await r.start({ project: 'p', page: 'p01' });
     assert.equal(id, null);
     r.tick(10);
-    await r.done({ versionId: 'v001' }); // 不该抛
-    await r.fail(new Error('x')); // 不该抛
+    await r.done({ versionId: 'v001' }); // should not throw
+    await r.fail(new Error('x')); // should not throw
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
 });
 
-await test('读 data/server.json 找地址', async () => {
+await test('find the address from data/server.json', async () => {
   const fake = await fakeServer();
   const dir = await mkdtemp(join(tmpdir(), 'moss-reporter-'));
   await writeFile(join(dir, 'server.json'), JSON.stringify({ url: fake.url, port: fake.port }), 'utf8');
@@ -128,17 +128,17 @@ await test('读 data/server.json 找地址', async () => {
   }
 });
 
-await test('目录不存在也不炸（读不到 server.json 就退到默认地址）', async () => {
-  // 本机可能真的开着预览服务器，所以这里只断言「不抛错」，不断言一定拿不到 id
+await test('missing directory does not crash (falls back to default when server.json is unreadable)', async () => {
+  // A preview server may actually be running locally, so only assert 'no throw' rather than requiring a null id
   const r = await createReporter({ dir: '/definitely/not/here' });
   let id = 'unset';
   await r.start({ project: 'p', page: 'p01' }).then((value) => {
     id = value;
   });
-  assert.ok(id === null || typeof id === 'string', '要么 null 要么任务 id，不能抛错');
+  assert.ok(id === null || typeof id === 'string', 'either null or a task id, must not throw');
   await r.done({});
   await r.fail(new Error('x'));
 });
 
-console.log(`\n${passed} 通过，${failures.length} 失败`);
+console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) process.exitCode = 1;

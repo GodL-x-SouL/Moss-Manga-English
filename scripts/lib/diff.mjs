@@ -1,5 +1,5 @@
-﻿// 语义化 diff：把「页面文件前后」压成一组可读操作。
-// 页面是单层 items，所以按 id 对齐即可。
+﻿// Semantic diff: compress a page file's before/after into a set of readable operations.
+// Pages have a flat list of items, so aligning by id is enough.
 
 const PAGE_FIELDS = ['title', 'scene', 'note', 'style', 'size', 'vertical'];
 
@@ -11,8 +11,8 @@ function clip(value) {
 }
 
 /**
- * @param {object|null} before 之前的页面（null = 新建）
- * @param {object} after 之后的页面
+ * @param {object|null} before: the page before (null = newly created)
+ * @param {object} after: the page after
  */
 export function diffPage(before, after) {
   if (!before) return [{ op: 'create', target: 'page', index: after?.index ?? null }];
@@ -65,7 +65,7 @@ function diffItems(before = [], after = [], ops) {
         to: clip(now[key]),
       });
     }
-    // 被删掉的可选字段（tags / palette 等）也要算一次改动
+    // removed optional fields (tags / palette, etc.) also count as a change
     for (const key of Object.keys(prev)) {
       if (key === 'id' || key === 'bbox' || key === 'type') continue;
       if (key in now) continue;
@@ -74,23 +74,23 @@ function diffItems(before = [], after = [], ops) {
   }
 }
 
-/** 一条操作的人话描述 */
+/** Human-readable description of one operation */
 export function describeOp(op) {
-  const who = op.target === 'bubble' ? '文字' : op.target === 'panel' ? '格' : '原生项';
-  if (op.op === 'create') return '新建页面';
+  const who = op.target === 'bubble' ? 'text' : op.target === 'panel' ? 'panel' : 'native item';
+  if (op.op === 'create') return 'Create page';
   if (op.op === 'add') {
-    const tail = op.text ? `「${op.text}」` : op.caption ? ` ${op.caption}` : '';
+    const tail = op.text ? `"${op.text}"` : op.caption ? ` ${op.caption}` : '';
     return `+ ${who} ${op.id} [${(op.bbox || []).join(',')}]${tail}`;
   }
   if (op.op === 'remove') return `- ${who} ${op.id}`;
-  if (op.op === 'bbox') return `~ ${who} ${op.id} 位置 [${op.from.join(',')}] → [${op.to.join(',')}]`;
-  if (op.op === 'text') return `~ 文字 ${op.id}「${op.from}」→「${op.to}」`;
-  if (op.op === 'page') return `~ 页.${op.field}: ${fmt(op.from)} → ${fmt(op.to)}`;
+  if (op.op === 'bbox') return `~ ${who} ${op.id} position [${op.from.join(',')}] → [${op.to.join(',')}]`;
+  if (op.op === 'text') return `~ text ${op.id} "${op.from}" → "${op.to}"`;
+  if (op.op === 'page') return `~ page.${op.field}: ${fmt(op.from)} → ${fmt(op.to)}`;
   return `~ ${who} ${op.id} ${op.field}: ${fmt(op.from)} → ${fmt(op.to)}`;
 }
 
 function fmt(value) {
-  if (value === undefined) return '（空）';
-  if (typeof value === 'string') return value || '（空）';
+  if (value === undefined) return '(empty)';
+  if (typeof value === 'string') return value || '(empty)';
   return JSON.stringify(value);
 }

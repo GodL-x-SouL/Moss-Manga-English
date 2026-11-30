@@ -1,8 +1,8 @@
-// 修图弹窗：上面工具栏（方框 / 圆圈 / 画笔 + 粗细 + 颜色 + 撤回），中间原图，下面提示词。
+// Edit modal: toolbar on top (box / circle / brush + thickness + color + undo), source image in the middle, prompt below.
 //
-// 涂鸦是画在参考图上的：合成成一张整页 PNG 交给服务器，当 `{{image}}` 喂给编辑模型，
-// 标记本身进画面，靠提示词里的「只改标出来的地方」约束模型。
-// 坐标全部存图片像素（不是屏幕像素），窗口缩放不会把画歪。
+// Scribbles are drawn on the reference image: composited into a full-page PNG and sent to the server as `{{image}}`,
+// The marks themselves go into the image; the prompt's "only change marked areas" keeps the model in check.
+// All coordinates are in image pixels (not screen pixels), so resizing the window does not skew the drawing.
 
 import { html, cls, useState, useEffect, useRef } from '../lib.mjs';
 import { EDIT } from '../../config/manga.mjs';
@@ -22,7 +22,7 @@ export default function EditModal({ open, base, onClose, onStart }) {
   const svgRef = useRef(null);
   const imgRef = useRef(null);
 
-  // 换一页 / 重新打开：清空涂鸦和输入
+  // Page change / reopen: clear scribbles and input
   useEffect(() => {
     if (!open) return;
     setShapes([]);
@@ -31,7 +31,7 @@ export default function EditModal({ open, base, onClose, onStart }) {
     setStarting(false);
   }, [open, base?.id]);
 
-  // Esc 关闭、Ctrl+Z 撤回：capture 阶段拦下，别让编辑器把整页撤销掉
+  // Esc closes, Ctrl+Z undoes: intercept in the capture phase so the editor does not undo the whole page
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => {
@@ -56,9 +56,9 @@ export default function EditModal({ open, base, onClose, onStart }) {
   const rendering = starting;
 
   /**
-   * 屏幕坐标 → 图片像素坐标。
-   * 量的是 <img> 的盒子而不是 <svg> 的：SVG 是绝对定位铺满容器的，
-   * 容器哪怕比图宽一点，按 SVG 量就会把笔迹横向拉伸/偏移（左边画跑右边）。
+   * Screen coordinates -> image pixel coordinates.
+   * Measure the <img> box, not the <svg>: the SVG is absolutely positioned to fill the container,
+   * even if the container is slightly wider than the image, measuring the SVG stretches/offsets strokes horizontally (drawing on the left appears on the right).
    */
   function toImage(event) {
     const box = imgRef.current?.getBoundingClientRect();
@@ -97,7 +97,7 @@ export default function EditModal({ open, base, onClose, onStart }) {
     setDraft(null);
   }
 
-  /** 把原图和涂鸦合成一张整页 PNG（图片原始分辨率） */
+  /** Composite the source image and scribbles into a full-page PNG (original resolution) */
   async function compose() {
     const img = imgRef.current;
     if (!img || !natural.w) return '';
@@ -173,15 +173,15 @@ export default function EditModal({ open, base, onClose, onStart }) {
   return html`<div class="modal-mask" onClick=${(e) => e.target === e.currentTarget && !rendering && onClose?.()}>
     <div class="modal wide edit-modal">
       <header>
-        修图
-        ${base?.id ? html`<span class="tag">基于 ${base.id}</span>` : null}
+        Edit Image
+        ${base?.id ? html`<span class="tag">Based on ${base.id}</span>` : null}
         <div class="spacer" style="flex:1"></div>
-        <button class="btn sm ghost" disabled=${rendering} onClick=${onClose}>关闭</button>
+        <button class="btn sm ghost" disabled=${rendering} onClick=${onClose}>Close</button>
       </header>
 
       <div class="body">
         <div class="edit-tip">
-          在图中框选需要修改的位置，然后写上具体的修改内容；如果需要改多个元素，可以使用不同颜色的框。
+          Mark the areas to change, then describe the changes; use different colors to mark multiple elements.
         </div>
         <div class="edit-tools">
           <div class="row" style="gap:4px">
@@ -192,7 +192,7 @@ export default function EditModal({ open, base, onClose, onStart }) {
             )}
           </div>
           <label class="meta" style="display:flex;align-items:center;gap:6px">
-            粗细
+            Thickness
             <input type="range" min="2" max="28" step="1" value=${size} style="width:80px" onInput=${(e) => setSize(Number(e.currentTarget.value))} />
           </label>
           <div class="edit-swatches">
@@ -208,13 +208,13 @@ export default function EditModal({ open, base, onClose, onStart }) {
               class="sw-pick"
               type="color"
               value=${paint.hex}
-              title="自定义颜色"
+              title="Custom color"
               onInput=${(e) => setPaint({ value: 'custom', hex: e.currentTarget.value })}
             />
           </div>
           <div class="spacer" style="flex:1"></div>
-          <button class="btn sm ghost" disabled=${rendering || !shapes.length} onClick=${() => setShapes((list) => list.slice(0, -1))}>撤回</button>
-          <button class="btn sm ghost" disabled=${rendering || !shapes.length} onClick=${() => setShapes([])}>清空</button>
+          <button class="btn sm ghost" disabled=${rendering || !shapes.length} onClick=${() => setShapes((list) => list.slice(0, -1))}>Undo</button>
+          <button class="btn sm ghost" disabled=${rendering || !shapes.length} onClick=${() => setShapes([])}>Clear</button>
         </div>
 
         <div class="edit-canvas">
@@ -246,11 +246,11 @@ export default function EditModal({ open, base, onClose, onStart }) {
           class="textarea"
           style="min-height:58px"
           value=${prompt}
-          placeholder="写上具体要改什么，例如：把框里气泡的尾巴删掉"
+          placeholder="Describe the change, e.g. remove the speech bubble tail inside the box"
           onInput=${(e) => setPrompt(e.currentTarget.value)}
         ></textarea>
         <button class="btn inv" disabled=${rendering || starting || !prompt.trim()} onClick=${start}>
-          ${starting ? '提交中…' : '开始修'}
+          ${starting ? 'Submitting...' : 'Start Edit'}
         </button>
       </footer>
     </div>

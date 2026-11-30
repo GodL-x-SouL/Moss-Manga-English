@@ -1,5 +1,5 @@
-// 元素属性表单：完全由 config/manga.mjs 的字段声明生成，代码里不出现任何具体字段名。
-// 加一个新类型/新字段，这里自动多出对应控件。标了 advanced 的收进「高级选项」。
+// Item properties form: generated entirely from config/manga.mjs field declarations; no field names are hard-coded here.
+// Add a new type/field and the matching control appears automatically. Fields marked advanced go into "Advanced".
 
 import { html, cls } from '../lib.mjs';
 import { fieldsOf, itemType, optionsOf, fieldHint } from '../../config/manga.mjs';
@@ -7,20 +7,20 @@ import AdvancedBox, { splitFields } from './advanced.mjs';
 
 const TYPE_LABEL = (key) => itemType(key)?.label || key;
 
-/** 一个字段的控件：页面属性和格子属性共用这一份，type 决定长相 */
+/** Control for one field: shared by page and item properties; type decides the appearance */
 export function Field({ field, value, onChange, characters, item }) {
   const label = html`<label>${field.label}${field.required ? html`<span class="req">*</span>` : null}</label>`;
-  // 动态选项（角色、变种）要拿到当前这一格和项目角色表
+  // Dynamic options (characters, variants) need the current item and the project's character list
   const ctx = { item, characters: characters || [] };
 
   if (field.type === 'bool') {
-    // 没写过的布尔值按字段的 default 算（横排默认开，solo 这类默认关）
+    // Unset booleans use the field's default (horizontal on by default; flags like solo off by default)
     const on = value === undefined ? (field.default ?? true) : value !== false;
     return html`<div class="field">
       ${label}
       <label class="row" style="gap:6px;align-items:center">
         <input type="checkbox" checked=${on} onChange=${(e) => onChange(e.currentTarget.checked)} />
-        <span class="hint">${on ? '开启' : '关闭'}</span>
+        <span class="hint">${on ? 'On' : 'Off'}</span>
       </label>
     </div>`;
   }
@@ -36,7 +36,7 @@ export function Field({ field, value, onChange, characters, item }) {
         onChange=${(e) => onChange(e.currentTarget.value === '' ? undefined : e.currentTarget.value)}
       >
         ${options.map((option) => html`<option value=${option.value}>${option.label}</option>`)}
-        <option value="">✕ 清空</option>
+        <option value="">X Clear</option>
       </select>
       ${hint ? html`<span class="hint">${hint}</span>` : null}
     </div>`;
@@ -62,7 +62,7 @@ export function Field({ field, value, onChange, characters, item }) {
       <input
         class="input"
         value=${(value || []).join(' ')}
-        placeholder="3–6 个英文短词"
+        placeholder="3-6 short English words"
         onInput=${(e) => onChange(e.currentTarget.value.split(/[\s,]+/).filter(Boolean))}
       />
     </div>`;
@@ -87,7 +87,7 @@ export function Field({ field, value, onChange, characters, item }) {
             <button class="swatch-x" onClick=${() => onChange(list.filter((_, j) => j !== i))}>×</button>
           </span>`
         )}
-        ${list.length < 5 ? html`<button class="chip" onClick=${() => onChange([...list, '#000000'])}>＋ 颜色</button>` : null}
+        ${list.length < 5 ? html`<button class="chip" onClick=${() => onChange([...list, '#000000'])}> + Color</button>` : null}
       </div>
     </div>`;
   }
@@ -98,10 +98,10 @@ export function Field({ field, value, onChange, characters, item }) {
   </div>`;
 }
 
-/** 单个元素：字段由注册表决定，全部展示（右栏不做可见性过滤），高级字段折叠 */
+/** A single item: fields come from the registry and are all shown (no visibility filtering in the right panel); advanced fields are collapsed */
 export default function ItemForm({ item, patchItem, removeItem, onBack, onCopy, characters }) {
   const [basicFields, advancedFields] = splitFields(fieldsOf(item.type));
-  // 换角色时顺手切到它的第一个变种：不然会留下「有角色、没年龄没衣服」的空壳
+  // When changing character, also switch to its first variant, otherwise you get a character with no age or outfit
   const changeField = (field, value) => {
     if (field.key !== 'ref') return patchItem(item.id, { [field.key]: value });
     const owner = (characters || []).find((char) => char.id === value);
@@ -119,15 +119,15 @@ export default function ItemForm({ item, patchItem, removeItem, onBack, onCopy, 
 
   return html`<div class="col">
     <div class="row">
-      <button class="btn sm ghost" onClick=${onBack}>← 返回</button>
+      <button class="btn sm ghost" onClick=${onBack}> Back</button>
       <span class="tag">${TYPE_LABEL(item.type)}</span>
       <div class="spacer"></div>
-      <button class="btn sm ghost" onClick=${onCopy}>复制</button>
-      <button class="btn sm ghost" onClick=${() => removeItem(item.id)}>删除</button>
+      <button class="btn sm ghost" onClick=${onCopy}>Copy</button>
+      <button class="btn sm ghost" onClick=${() => removeItem(item.id)}>Delete</button>
     </div>
 
     <div class="field">
-      <label>坐标 x1 / y1 / x2 / y2</label>
+      <label>Coordinates x1 / y1 / x2 / y2</label>
       <div class="row">
         ${item.bbox.map(
           (v, i) => html`<input

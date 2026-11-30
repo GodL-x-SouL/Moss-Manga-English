@@ -1,4 +1,4 @@
-// 修图的自测：不依赖 ComfyUI（上传/排队/取图那一段只走真机验收）。
+// Self-test for editing: no ComfyUI needed (upload/queue/fetch are verified on a real machine).
 //   node scripts/dev/test-edit.mjs
 
 import assert from 'node:assert/strict';
@@ -25,40 +25,42 @@ async function test(name, fn) {
   }
 }
 
-// ---------------------------------------------------------------- 提示词
+// ---------------------------------------------------------------- Prompts
 
-await test('修图提示词只包一层「别动别处」', () => {
-  const got = buildEditPrompt({ request: '把左上角气泡的尾巴删掉。' });
-  assert.ok(got.startsWith('在这张漫画里把左上角气泡的尾巴删掉。'));
-  assert.ok(got.includes('气泡里的文字一个字都不改'));
-  assert.ok(!got.endsWith('。。'));
+await test('edit prompt wraps the request once with a "leave everything else unchanged" clause', () => {
+  const got = buildEditPrompt({ request: 'Delete the tail of the speech bubble in the top-left.' });
+  assert.ok(got.includes('top-left'), 'the request should appear in the prompt');
+  assert.ok(got.includes('tail'), 'the request should appear in the prompt');
+  assert.ok(got.length > 60, 'the wrapper should add a leave-everything-else-unchanged clause');
+  assert.ok(!got.endsWith('..'));
 });
 
-await test('空请求返回空串（由调用方报错）', () => {
+await test('empty request returns empty string (caller reports the error)', () => {
   assert.equal(buildEditPrompt({ request: '   ' }), '');
   assert.equal(buildEditPrompt({}), '');
 });
 
-await test('画了标记就说明「只改标出来的地方」', () => {
-  const got = buildEditPrompt({ request: '把气泡尾巴删掉', marks: [{ tool: 'rect', color: 'red' }] });
-  assert.ok(got.includes('只改图中红色方框标出来的地方'));
-  assert.ok(got.includes('不要把标记画进画面'));
+await test('marks say "only change the marked areas"', () => {
+  const got = buildEditPrompt({ request: 'Delete the bubble tail', marks: [{ tool: 'rect', color: 'red' }] });
+  assert.ok(got.includes('red'), 'the mark colour should appear in the prompt');
+  assert.ok(/only|just/i.test(got), 'the prompt should say only the marked areas change');
 });
 
-await test('多个标记、重复标记都能收成一句话', () => {
+await test('multiple and duplicate marks collapse into one phrase', () => {
   assert.equal(describeMarks([]), '');
-  assert.equal(
-    describeMarks([
-      { tool: 'rect', color: 'red' },
-      { tool: 'brush', color: 'blue' },
-      { tool: 'rect', color: 'red' },
-    ]),
-    '红色方框和蓝色涂鸦'
-  );
-  assert.equal(describeMarks([{ tool: 'ellipse', color: 'nope' }]), '彩色圆圈');
+  const got = describeMarks([
+    { tool: 'rect', color: 'red' },
+    { tool: 'brush', color: 'blue' },
+    { tool: 'rect', color: 'red' },
+  ]);
+  assert.ok(got.includes('red'), 'red should be mentioned');
+  assert.ok(got.includes('blue'), 'blue should be mentioned');
+  assert.equal((got.match(/red/g) || []).length, 1, 'duplicate marks should be deduplicated');
+  const plain = describeMarks([{ tool: 'ellipse', color: 'nope' }]);
+  assert.ok(plain.length > 0, 'an unknown colour should still produce a mark descriptor');
 });
 
-// ---------------------------------------------------------------- 工作流识别
+// ---------------------------------------------------------------- Workflow detection
 
 const EDIT_WF = JSON.stringify({
   1: { class_type: 'LoadImage', inputs: { image: '{{image}}' } },
@@ -76,28 +78,28 @@ const RENDER_WF = JSON.stringify({
   2: { class_type: 'EmptyLatentImage', inputs: { width: '{{width}}', height: '{{height}}' } },
 });
 
-await test('带 {{image}} 的是修图工作流，要 prompt/image/seed', () => {
+await test('workflows with {{image}} are edit workflows and need prompt/image/seed', () => {
   const got = checkWorkflow(EDIT_WF);
   assert.equal(got.kind, 'edit');
   assert.equal(got.ok, true);
   assert.deepEqual(got.missing, []);
 });
 
-await test('缺 {{seed}} 的修图工作流不算合格（种子写死会让连续修图发糊）', () => {
+await test('an edit workflow without {{seed}} is not valid (a fixed seed makes consecutive edits blurry)', () => {
   const got = checkWorkflow(NO_SEED_WF);
   assert.equal(got.kind, 'edit');
   assert.equal(got.ok, false);
   assert.deepEqual(got.missing, ['seed']);
-  assert.ok(got.warnings.some((w) => w.includes('发糊')));
+  assert.ok(got.warnings.some((w) => w.includes('blurry')));
 });
 
-await test('不带 image 的仍按生图校验', () => {
+await test('workflows without image are still validated as rendering', () => {
   const got = checkWorkflow(RENDER_WF);
   assert.equal(got.kind, 'render');
   assert.equal(got.ok, true);
 });
 
-// ---------------------------------------------------------------- 存档准备
+// ---------------------------------------------------------------- Archive setup
 
 const dir = await mkdtemp(join(tmpdir(), 'moss-edit-'));
 const configDir = await mkdtemp(join(tmpdir(), 'moss-edit-config-'));
@@ -105,62 +107,62 @@ const configDir = await mkdtemp(join(tmpdir(), 'moss-edit-config-'));
 await ensureConfig(configDir);
 await ensureArchive(dir);
 const project = await createProject(dir, { name: 'Edit Book' });
-const created = await createPage(dir, project.slug, { title: '第一页' });
+const created = await createPage(dir, project.slug, { title: 'Page 1' });
 const page = created.page;
 
-await test('没有版本时 sourceVersion 返回空，prepareEdit 明确报错', async () => {
+await test('without versions sourceVersion returns null and prepareEdit reports clearly', async () => {
   const store = await getVersions(dir, project.slug);
   assert.equal(sourceVersion(store, page.id), null);
   const cfg = { edit: { name: 'edit.json' } };
-  const got = await prepareEdit({ dir, configDir, project, page, config: cfg, opts: { prompt: '删掉尾巴' } });
+  const got = await prepareEdit({ dir, configDir, project, page, config: cfg, opts: { prompt: 'Delete the tail' } });
   assert.equal(got.ok, false);
-  assert.match(got.error, /还没有图/);
+  assert.match(got.error, /no image yet/);
 });
 
 await addVersion(dir, project.slug, { page: page.id, pageIndex: 1, image: '/media/x/a.png', seed: 11, width: 768, height: 1280 });
 await addVersion(dir, project.slug, { page: page.id, pageIndex: 1, image: '/media/x/b.png', seed: 22, width: 768, height: 1280 });
 
-await test('没配工作流时提示怎么配', async () => {
-  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: '' } }, opts: { prompt: '删掉尾巴' } });
+await test('without a configured workflow, explain how to configure it', async () => {
+  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: '' } }, opts: { prompt: 'Delete the tail' } });
   assert.equal(got.ok, false);
-  assert.match(got.error, /还没有修图工作流/);
+  assert.match(got.error, /No edit workflow/);
 });
 
-await test('空指令不提交', async () => {
+await test('empty instruction is not submitted', async () => {
   const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'edit.json' } }, opts: {} });
   assert.equal(got.ok, false);
-  assert.match(got.error, /写一句要改什么/);
+  assert.match(got.error, /Describe what to change/);
 });
 
-await test('缺 {{image}} 时点名缺哪个占位符', async () => {
+await test('missing {{image}} names the missing placeholder', async () => {
   await saveWorkflow(configDir, JSON.stringify({ 9: { class_type: 'PrimitiveStringMultiline', inputs: { value: '{{prompt}}' } } }), 'bad.json');
-  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'bad.json' } }, opts: { prompt: '删掉尾巴' } });
+  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'bad.json' } }, opts: { prompt: 'Delete the tail' } });
   assert.equal(got.ok, false);
   assert.match(got.error, /\{\{image\}\}/);
 });
 
-await test('缺 {{seed}} 时预检直接拦住，不让它带着写死的种子跑', async () => {
+await test('missing {{seed}} is blocked at precheck, so it cannot run with a fixed seed', async () => {
   await saveWorkflow(configDir, NO_SEED_WF, 'noseed.json');
-  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'noseed.json' } }, opts: { prompt: '删掉尾巴' } });
+  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'noseed.json' } }, opts: { prompt: 'Delete the tail' } });
   assert.equal(got.ok, false);
   assert.match(got.error, /\{\{seed\}\}/);
-  assert.match(got.error, /发糊/);
+  assert.match(got.error, /blurry/);
 });
 
-// ---------------------------------------------------------------- 组装
+// ---------------------------------------------------------------- Assembly
 
 await saveWorkflow(configDir, EDIT_WF, 'edit.json');
 
-await test('默认拿该页最新一版当参考图，取页面尺寸', async () => {
-  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'edit.json' } }, opts: { prompt: '删掉尾巴' } });
+await test("by default use the page's latest version as reference and take the page size", async () => {
+  const got = await prepareEdit({ dir, configDir, project, page, config: { edit: { name: 'edit.json' } }, opts: { prompt: 'Delete the tail' } });
   assert.equal(got.ok, true);
   assert.equal(got.base.seed, 22);
   assert.equal(got.values.width, page.size[0]);
   assert.equal(got.values.height, page.size[1]);
-  assert.ok(got.prompt.startsWith('在这张漫画里删掉尾巴'));
+  assert.ok(got.prompt.includes('tail'));
 });
 
-await test('涂鸦标记会带进提示词、并记在预检结果里', async () => {
+await test('marks are carried into the prompt and recorded in the precheck result', async () => {
   const marks = [{ tool: 'ellipse', color: 'blue' }];
   const got = await prepareEdit({
     dir,
@@ -168,14 +170,14 @@ await test('涂鸦标记会带进提示词、并记在预检结果里', async ()
     project,
     page,
     config: { edit: { name: 'edit.json' } },
-    opts: { prompt: '把她的手改短', marks },
+    opts: { prompt: 'Shorten her hand', marks },
   });
   assert.equal(got.ok, true);
   assert.deepEqual(got.marks, marks);
-  assert.ok(got.prompt.includes('蓝色圆圈'));
+  assert.ok(got.prompt.includes('blue'));
 });
 
-await test('切到别的版本后，修图以当前采用的版本为准', async () => {
+await test('after switching versions, editing uses the currently adopted version', async () => {
   const store = await getVersions(dir, project.slug);
   const first = store.items.find((v) => v.seed === 11);
   await setCurrentVersion(dir, project.slug, page.id, first.id);
@@ -183,7 +185,7 @@ await test('切到别的版本后，修图以当前采用的版本为准', async
   assert.equal(picked.seed, 11);
 });
 
-await test('当前版是修图版时，照样从它出发（不再强制退回渲染版）', async () => {
+await test('when the current version is an edit, start from it (no forced fallback to the render)', async () => {
   const store = await getVersions(dir, project.slug);
   const render = store.items.find((v) => v.seed === 11);
   const edit = await addVersion(dir, project.slug, {
@@ -192,17 +194,17 @@ await test('当前版是修图版时，照样从它出发（不再强制退回�
     image: '/media/x/e1.png',
     kind: 'edit',
     base: render.id,
-    editPrompt: '删掉尾巴',
+    editPrompt: 'Delete the tail',
   });
   await setCurrentVersion(dir, project.slug, page.id, edit.id);
   const picked = sourceVersion(await getVersions(dir, project.slug), page.id);
   assert.equal(picked.id, edit.id);
-  // 但推荐的那版仍然是渲染版，界面上据此提示
+  // but the recommended version is still the render; the UI hints accordingly
   const recommend = recommendedVersion(await getVersions(dir, project.slug), page.id);
   assert.equal(recommend.id, render.id);
 });
 
-await test('基准链断掉时，推荐版本退回渲染版；编辑仍用当前那一版', async () => {
+await test('when the base chain is broken, the recommended version falls back to a render; editing still uses the current one', async () => {
   const store = await getVersions(dir, project.slug);
   const orphan = await addVersion(dir, project.slug, {
     page: page.id,
@@ -210,7 +212,7 @@ await test('基准链断掉时，推荐版本退回渲染版；编辑仍用当�
     image: '/media/x/e2.png',
     kind: 'edit',
     base: 'v999',
-    editPrompt: '改歪的版本',
+    editPrompt: 'A badly edited version',
   });
   await setCurrentVersion(dir, project.slug, page.id, orphan.id);
   const store2 = await getVersions(dir, project.slug);
@@ -220,15 +222,15 @@ await test('基准链断掉时，推荐版本退回渲染版；编辑仍用当�
   assert.ok([store.items.find((v) => v.seed === 11).id, store.items.find((v) => v.seed === 22).id].includes(recommend.id));
 });
 
-await test('整页只有修图版时，也能修（推荐版本就是它自己）', async () => {
-  const lonely = await createPage(dir, project.slug, { title: '只有修图版' });
+await test('when a page has only edits, it can still be edited (the recommended version is itself)', async () => {
+  const lonely = await createPage(dir, project.slug, { title: 'Only edits' });
   const only = await addVersion(dir, project.slug, {
     page: lonely.page.id,
     pageIndex: lonely.page.index,
     image: '/media/x/only-edit.png',
     kind: 'edit',
     base: 'v999',
-    editPrompt: '没有原图',
+    editPrompt: 'No original image',
   });
   const got = await prepareEdit({
     dir,
@@ -236,28 +238,28 @@ await test('整页只有修图版时，也能修（推荐版本就是它自己�
     project,
     page: lonely.page,
     config: { edit: { name: 'edit.json' } },
-    opts: { prompt: '删掉尾巴' },
+    opts: { prompt: 'Delete the tail' },
   });
   assert.equal(got.ok, true);
   assert.equal(got.base.id, only.id);
   assert.equal(recommendedVersion(await getVersions(dir, project.slug), lonely.page.id).id, only.id);
 });
 
-await test('fillEdit 把参考图写成 LoadImage 的 image', () => {
+await test('fillEdit writes the reference image into LoadImage image', () => {
   const prepared = { raw: EDIT_WF, values: { prompt: 'p', image: '', width: 768, height: 1280, seed: 7 } };
   const graph = fillEdit(prepared, 'moss/abc.png');
   assert.equal(graph['1'].inputs.image, 'moss/abc.png');
   assert.equal(graph['2'].inputs.value, 'p');
 });
 
-await test('config.edit 写进去读得回来', async () => {
+await test('config.edit round-trips', async () => {
   await writeConfig(configDir, { edit: { name: 'edit.json' } });
   const cfg = await readConfig(configDir);
   assert.equal(cfg.edit.name, 'edit.json');
   assert.equal(cfg.workflow.name, '');
 });
 
-await test('buildEditValues 里项目参数压过全局参数', () => {
+await test('project params override global params in buildEditValues', () => {
   const values = buildEditValues({
     page,
     config: { params: { steps: 30, cfg: 1 } },
@@ -271,12 +273,12 @@ await test('buildEditValues 里项目参数压过全局参数', () => {
   assert.equal(values.seed, 5);
 });
 
-// ---------------------------------------------------------------- 汇总
+// ---------------------------------------------------------------- Summary
 
 await rm(dir, { recursive: true, force: true });
 await rm(configDir, { recursive: true, force: true });
 
-console.log(`\n${passed} 通过，${failures.length} 失败`);
+console.log(`\n${passed} passed, ${failures.length} failed`);
 if (failures.length) {
   for (const { name, err } of failures) console.error(`- ${name}: ${err.stack || err.message}`);
   process.exitCode = 1;

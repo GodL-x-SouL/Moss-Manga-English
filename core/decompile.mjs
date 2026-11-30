@@ -1,6 +1,6 @@
-// Moss Layout JSON → 页面文档（尽力而为）。
-// 用途：导入别人给的 JSON、从历史提示词还原成可编辑页面。
-// label=text → bubble；label=object → panel；其它（character 等）→ native 原样保留。
+// MOSS Layout JSON → page document (best effort).
+// Use cases: importing JSON from someone else, restoring an editable page from a historical prompt.
+// label=text → bubble; label=object → panel; everything else (character, etc.) → preserved as-is as native.
 
 import {
   createPage,
@@ -38,8 +38,8 @@ export function decompile(input, size = DEFAULT_SIZE) {
   const dims = Array.isArray(size) ? size : [size.width, size.height];
   const pageSizeValue = { width: dims[0] || DEFAULT_SIZE[0], height: dims[1] || DEFAULT_SIZE[1] };
   const page = createPage({ size: [pageSizeValue.width, pageSizeValue.height] });
-  // 原产物里的整段 summary 走「整段覆盖」，重新编译时才不会被自动骨架改写；
-  // page.note 只是给人看的备注，不进提示词，所以这里放一句导入提示。
+  // The whole summary from the original output goes through "full override" so it won't be rewritten by the auto skeleton when recompiled;
+  // page.note is human-readable only and never enters the prompt, so we put an import note here.
   page.summaryCaption = doc.summary?.caption || '';
 
   page.items = (doc.items || []).map((item) => {
@@ -67,7 +67,7 @@ export function decompile(input, size = DEFAULT_SIZE) {
     });
   });
 
-  page.note = '由 Moss JSON 导入，形状与气泡类型为自动推断，需要手动校正。';
+  page.note = 'Imported from Moss JSON. Shapes and bubble types were inferred automatically and need manual correction.';
   return normalizePage(page);
 }
 
@@ -82,10 +82,10 @@ function guessBubbleType(caption = '') {
 }
 
 function stripMeta(caption) {
-  // 老产物会带 `This box contains only:` 前缀，剥掉它留下的就是作者写的画面描述
+  // Older outputs carry a `This box contains only:` prefix; stripping it leaves the author's scene description
   const m = caption.match(/This box contains only:\s*(.+)$/i);
   if (m) return m[1].replace(/\s*,\s*$/, '').trim();
-  // 编译产物里若不是作者内容，就是「形状 + 边框 + 机位」这类套话，直接清空
+  // If a compiled output isn't the author's content, it's boilerplate like "shape + border + camera"; clear it
   if (/rectangular panel|trapezoid panel|panel bleeding|circular panel|panel border|no border/i.test(caption)) return '';
   return caption.replace(/\s*,\s*$/, '').trim();
 }

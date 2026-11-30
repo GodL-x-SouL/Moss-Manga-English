@@ -1,7 +1,7 @@
-// 修图：拿这一页的一版**渲染图**当参考图 → 上传 ComfyUI → 填编辑工作流 → 取图 → 存新版本。
+// Editing: take a **rendered version** of this page as the reference → upload to ComfyUI → fill the edit workflow → fetch the image → save a new version.
 //
-// 和 render.mjs 对称：这里只认「配置里的文件名字」和「工作流里的占位符」，
-// 不认识模型、尺寸、步数——那些都写在工作流里，代码不覆盖。
+// Symmetric with render.mjs: this only knows "file names in config" and "placeholders in the workflow";
+// it does not know models, sizes, or steps -- those live in the workflow and code does not override them.
 
 import { createHash } from 'node:crypto';
 
@@ -12,10 +12,10 @@ import { comfyFromSettings } from './comfy.mjs';
 import { readWorkflow, fillWorkflow, pickSeed } from './workflow.mjs';
 import { getVersions, currentOf, imageBytes, saveImage, addVersion } from './archive.mjs';
 
-/** 编辑工作流必须提供的三个占位符：参考图 + 指令 + 种子（种子写死会让连续修图发糊） */
+/** Three placeholders an edit workflow must provide: reference image + instruction + seed (a fixed seed makes consecutive edits blurry) */
 export const EDIT_PARAMS = ['prompt', 'image', 'seed'];
 
-/** 拿来当参考图的版本：就是当前采用的那一版（渲染版、修图版都行） */
+/** The version used as reference: the currently adopted one (rendered or edited) */
 export function sourceVersion(store, pageId) {
   const items = (store?.items || []).filter((v) => v.page === pageId);
   if (!items.length) return null;
@@ -24,9 +24,9 @@ export function sourceVersion(store, pageId) {
 }
 
 /**
- * 推荐拿来当参考图的那一版：顺着 base 一路退回渲染版。
- * 只是「建议」——在改过的图上接着改会让版式和画质越跑越偏，所以界面上提示一下，
- * 但不再强制，用户想从哪一版改就从哪一版改。
+ * The recommended version to use as reference: follow the base chain back to the rendered version.
+ * This is only a "suggestion" -- editing on top of an edited image gradually drifts the layout and image quality, so the UI shows a hint,
+ * but it is no longer enforced; users can edit from whichever version they want.
  */
 export function recommendedVersion(store, pageId) {
   const items = (store?.items || []).filter((v) => v.page === pageId);
@@ -42,11 +42,11 @@ export function recommendedVersion(store, pageId) {
     seen.add(base.id);
     base = base.base ? byId.get(base.base) : null;
   }
-  // 基准链断了（老数据没有 base）：退回这一页最早那版渲染；一版渲染都没有就只能推荐当前这版
+  // Broken base chain (old data has no base): fall back to the earliest rendered version of this page; if there is no rendered version, recommend the current one
   return base && base.kind !== 'edit' ? base : items.find((v) => v.kind !== 'edit') || picked;
 }
 
-/** 提交给工作流的取值：用户参数（项目 > 全局）再叠自动项 */
+/** Values submitted to the workflow: user params (project > global), then automatic params on top */
 export function buildEditValues({ page, config, project, prompt, seed, image }) {
   const { width, height } = pageSize(page);
   return {
@@ -61,8 +61,8 @@ export function buildEditValues({ page, config, project, prompt, seed, image }) 
 }
 
 /**
- * 预检 + 组装。返回 {ok, workflow, raw, base, prompt, values}，
- * 不碰网：上传由调用方做（--dry-run 就停在这一步之后）。
+ * Precheck + assembly. Returns {ok, workflow, raw, base, prompt, values}.
+ * No network: upload is done by the caller (--dry-run stops after this step).
  */
 export async function prepareEdit({ dir, configDir, project, page, config, opts = {} }) {
   const name = String(config?.edit?.name || '').trim();
@@ -70,20 +70,20 @@ export async function prepareEdit({ dir, configDir, project, page, config, opts 
     return {
       ok: false,
       error:
-        '还没有修图工作流：把 Qwen 的「导出 (API)」JSON 改两处（LoadImage 的 image → {{image}}，提示词节点 → {{prompt}}），' +
-        '用 `manga workflow save xxx.json --name edit.json --no-activate` 存进来，再 `manga config set edit.name=edit.json`',
+        'No edit workflow configured: take Qwen\'s "Export (API)" JSON, change two places (LoadImage image → {{image}}, the prompt node → {{prompt}}), ' +
+        'save it with `manga workflow save xxx.json --name edit.json --no-activate`, then set `manga config set edit.name=edit.json`',
     };
   }
 
   const store = await getVersions(dir, project.slug);
   const base = sourceVersion(store, page.id);
   if (!base) {
-    return { ok: false, error: '这一页还没有图：先在网页点「生成」，或用 `manga render` 出一版，修图是改现成的图' };
+    return { ok: false, error: 'This page has no image yet: click "Generate" in the web UI or use `manga render` to produce one; editing modifies an existing image' };
   }
 
   const marks = Array.isArray(opts.marks) ? opts.marks : [];
   const prompt = buildEditPrompt({ request: opts.prompt, marks });
-  if (!prompt) return { ok: false, error: '写一句要改什么：manga edit --page 3 --prompt "把左上角气泡的尾巴删掉"' };
+  if (!prompt) return { ok: false, error: 'Describe what to change: manga edit --page 3 --prompt "Delete the tail of the top-left speech bubble"' };
 
   let workflow;
   try {
@@ -99,16 +99,16 @@ export async function prepareEdit({ dir, configDir, project, page, config, opts 
   if (missing.length) {
     return {
       ok: false,
-      error: `修图工作流 ${workflow.name} 缺占位符：${missing.map((m) => `{{${m}}}`).join('、')}（三处：LoadImage 的 image、提示词节点、KSampler 的 seed；seed 写死会让连续修图发糊）`,
+      error: `Edit workflow ${workflow.name} is missing placeholders: ${missing.map((m) => `{{${m}}}`).join(', ')}(three places: LoadImage image, the prompt node, KSampler seed; a fixed seed makes consecutive edits blurry)`,
     };
   }
 
   const values = buildEditValues({ page, config, project, prompt, seed: opts.seed, image: '' });
-  // 工作流没写 {{seed}} 时种子是写死的，记一个没用上的随机数只会误导
+  // When the workflow has no {{seed}}, the seed is fixed; recording an unused random number is misleading
   return { ok: true, workflow: workflow.name, raw: workflow.raw, base, prompt, values, marks, seedParam: names.has('seed') };
 }
 
-/** 把参考图的名字填进图里（--dry-run 用一个占位名字，正式提交用上传后的路径） */
+/** Fill the reference image name into the graph (--dry-run uses a placeholder, real submission uses the uploaded path) */
 export function fillEdit(prepared, image) {
   return fillWorkflow(prepared.raw, { ...prepared.values, image });
 }
@@ -118,7 +118,7 @@ export async function editPage({ dir, configDir, slug, project, page, config, op
   if (!prepared.ok) throw Object.assign(new Error(prepared.error), { code: 'edit' });
 
   const client = comfyFromSettings(config);
-  // 涂鸦图（画好标记的那张）由调用方给；没有就用这一版的渲染图
+  // The overlay (image with marks drawn) is supplied by the caller; otherwise use this version's rendered image
   const overlay = Buffer.isBuffer(opts.overlay) && opts.overlay.length ? opts.overlay : null;
   const buffer = overlay || (await imageBytes(dir, slug, prepared.base.file));
   const ext = overlay
@@ -126,7 +126,7 @@ export async function editPage({ dir, configDir, slug, project, page, config, op
     : (prepared.base.file.split('.').pop() || 'png').toLowerCase();
   const hash = createHash('sha256').update(buffer).digest('hex').slice(0, 12);
   const image = await client.uploadImage(buffer, `moss_edit_${hash}.${ext}`);
-  // 涂鸦图存一份进存档：出问题能回看当时标的是哪块
+  // Save a copy of the overlay in the archive: if something goes wrong you can see what was marked
   const marksStore = overlay ? await saveImage(dir, slug, overlay, ext) : null;
 
   const graph = fillEdit(prepared, image);
@@ -136,7 +136,7 @@ export async function editPage({ dir, configDir, slug, project, page, config, op
   });
 
   const output = result.images[0];
-  if (!output) throw new Error('ComfyUI 没有返回任何图片（编辑工作流里得有一个保存图片的节点）');
+  if (!output) throw new Error('ComfyUI returned no images (the edit workflow needs a save-image node)');
 
   const bytes = await client.view({ filename: output.filename, subfolder: output.subfolder, type: output.type });
   const outExt = (output.filename.split('.').pop() || 'png').toLowerCase();

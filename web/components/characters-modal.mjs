@@ -1,6 +1,6 @@
-// 角色表：项目级人物设定 = 基础外貌 + 任意多个变种（服装 / 裸体 / 年龄阶段）。
-// 独立入口，和「项目设置」分开；页面上的角色项只存 ref + variant，外貌从这里取。
-// id 一律自动生成，不给手填——它只是存档里的键，用户看的是名字和备注。
+// Characters: project-level cast = base appearance + any number of variants (outfit / nude / age stage).
+// Separate entry point from Project Settings; page character items store only ref + variant; appearance comes from here.
+// ids are always auto-generated, never hand-entered -- they are just archive keys; users see names and notes.
 
 import { html, api, apiPut, useState, useEffect, toast } from '../lib.mjs';
 
@@ -114,7 +114,7 @@ export default function CharactersModal({ slug, open, onClose, onSaved }) {
     try {
       const saved = await apiPut(`/api/projects/${slug}`, { characters: cleaned });
       onSaved?.(saved);
-      toast('角色表已保存');
+      toast('Characters saved');
       onClose?.();
     } catch (err) {
       toast(err.message, 'bad');
@@ -126,17 +126,17 @@ export default function CharactersModal({ slug, open, onClose, onSaved }) {
   return html`<div class="modal-mask" onClick=${(e) => e.target === e.currentTarget && onClose?.()}>
     <div class="modal wide">
       <header>
-        角色表
+        Characters
         <div class="spacer" style="flex:1"></div>
-        <button class="btn sm ghost" onClick=${onClose}>关闭</button>
+        <button class="btn sm ghost" onClick=${onClose}>Close</button>
       </header>
       <div class="body">
         <div class="modal-tip">
-          基础外貌写永远不变的东西（脸、眼、发、肤色、体型基准）；变种写会变的东西（年龄阶段、服装、裸体、道具），角色框里选完人再选变种。名字用罗马音，提示词里的汉字会被画到画面上。
+          Base appearance holds what never changes (face, eyes, hair, skin tone, body baseline); variants hold what changes (age stage, outfit, nudity, props). Pick the character first, then a variant. Use romaji for names - Chinese characters in prompts may be drawn into the image.
         </div>
 
         ${list === null
-          ? html`<div class="hint">读取中…</div>`
+          ? html`<div class="hint">Loading...</div>`
           : rows.length
             ? html`<div class="cast-list">
                 ${rows.map(
@@ -153,20 +153,20 @@ export default function CharactersModal({ slug, open, onClose, onSaved }) {
                       <input
                         class="input"
                         style="max-width:190px"
-                        placeholder="备注（中文，只给自己看）"
+                        placeholder="Notes (for yourself only)"
                         value=${char.note || ''}
                         onInput=${(e) => patch(i, { note: e.currentTarget.value })}
                       />
-                      <button class="btn sm ghost" title="删除角色" onClick=${() => remove(i)}>删除</button>
+                      <button class="btn sm ghost" title="Delete character" onClick=${() => remove(i)}>Delete</button>
                     </header>
 
                     <div class="cast-body">
                       <div class="cast-block base">
-                        <span class="cast-label">基础外貌 · 永远不变</span>
+                        <span class="cast-label">Base appearance - never changes</span>
                         <textarea
                           class="textarea"
                           style="min-height:56px"
-                          placeholder="英文：发型、五官、肤色、体型"
+                          placeholder="English: hairstyle, facial features, skin tone, body type"
                           value=${char.look}
                           onInput=${(e) => patch(i, { look: e.currentTarget.value })}
                         ></textarea>
@@ -174,7 +174,7 @@ export default function CharactersModal({ slug, open, onClose, onSaved }) {
 
                       <div class="cast-block variants">
                         <span class="cast-label">
-                          变种 <span class="cast-id">${(char.variants || []).length}</span>
+                          Variants <span class="cast-id">${(char.variants || []).length}</span>
                         </span>
                         ${(char.variants || []).map(
                           (variant, j) => html`<div class="cast-variant" key=${variant.id + j}>
@@ -190,38 +190,38 @@ export default function CharactersModal({ slug, open, onClose, onSaved }) {
                               <input
                                 class="input"
                                 style="max-width:190px"
-                                placeholder="备注（中文，只给自己看）"
+                                placeholder="Notes (for yourself only)"
                                 value=${variant.note || ''}
                                 onInput=${(e) => patchVariant(i, j, { note: e.currentTarget.value })}
                               />
-                              <button class="btn sm ghost" title="删除变种" onClick=${() => removeVariant(i, j)}>×</button>
+                              <button class="btn sm ghost" title="Delete variant" onClick=${() => removeVariant(i, j)}>×</button>
                             </div>
                             <textarea
                               class="textarea"
                               style="min-height:44px"
-                              placeholder="英文：15 years old, slim, medium breasts, completely naked"
+                              placeholder="English: 15 years old, slim, medium breasts, completely naked"
                               value=${variant.look}
                               onInput=${(e) => patchVariant(i, j, { look: e.currentTarget.value })}
                             ></textarea>
                           </div>`,
                         )}
                         <div class="row">
-                          <button class="btn sm ghost" onClick=${() => addVariant(i)}>＋ 变种</button>
+                          <button class="btn sm ghost" onClick=${() => addVariant(i)}> + Variant</button>
                         </div>
                       </div>
                     </div>
                   </section>`,
                 )}
               </div>`
-            : html`<div class="hint">还没有角色。先在这里定义主角，页面上才能选。</div>`}
+            : html`<div class="hint">No characters yet. Define the cast here first, then you can select them on pages.</div>`}
 
         <div class="row">
-          <button class="btn ghost" onClick=${add}>＋ 角色</button>
+          <button class="btn ghost" onClick=${add}> + Character</button>
         </div>
       </div>
       <footer>
-        <button class="btn ghost" onClick=${onClose}>取消</button>
-        <button class="btn inv" disabled=${busy || list === null} onClick=${save}>${busy ? '保存中…' : '保存'}</button>
+        <button class="btn ghost" onClick=${onClose}>Cancel</button>
+        <button class="btn inv" disabled=${busy || list === null} onClick=${save}>${busy ? 'Saving...' : 'Save'}</button>
       </footer>
     </div>
   </div>`;

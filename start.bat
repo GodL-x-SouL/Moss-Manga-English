@@ -1,8 +1,8 @@
 @echo off
 cd /d "%~dp0"
-where node >nul 2>nul || (echo 没找到 Node，请先安装 Node 22 或更高版本 & pause & exit /b 1)
+where node >nul 2>nul || (echo Node not found. Please install Node 22 or newer first & pause & exit /b 1)
 if not exist "config\config.json" (
-  echo 首次运行，正在生成默认配置...
+  echo First run - generating default config...
   node manga.mjs doctor
 )
 node manga.mjs serve --open

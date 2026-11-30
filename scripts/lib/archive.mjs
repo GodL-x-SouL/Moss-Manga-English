@@ -1,6 +1,6 @@
-// 存档读写：项目 / 页面 / 版本 / 变更日志。
+// Archive I/O: projects / pages / versions / change journal.
 //
-// 目录结构：
+// Directory structure:
 //   <archive>/config.json  state.json  journal.jsonl
 //   <archive>/projects/<slug>/project.json
 //                             pages/pNN.json
@@ -8,7 +8,7 @@
 //                             images/<sha256>.<ext>
 //   <archive>/workflows/*.json
 //
-// 每次写入都会：rev+1 → 落页面 → 写 state → 追加 journal（含语义 ops）。
+// Every write does: rev+1 → write page → write state → append journal (with semantic ops).
 
 import { mkdir, readdir, rm, appendFile, stat, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -33,7 +33,7 @@ export async function writeState(dir, state) {
   return next;
 }
 
-/** 存档只建「项目数据」这半边，配置不在这里 */
+/** The archive only creates the "project data" half; config lives elsewhere */
 export async function ensureArchive(dir) {
   await mkdir(join(dir, 'projects'), { recursive: true });
   if (!(await readJson(statePath(dir), null))) await writeJson(statePath(dir), defaultState());
@@ -47,7 +47,7 @@ const imagesDir = (dir, slug) => join(projectDir(dir, slug), 'images');
 const versionsFile = (dir, slug) => join(projectDir(dir, slug), 'versions.json');
 const journalFile = (dir) => join(dir, 'journal.jsonl');
 
-/** 只保留 ASCII：目录名要能在任何 shell、zip、git 里安全传递 */
+/** Keep ASCII only: directory names must pass safely through any shell, zip, or git */
 export function slugify(name) {
   const ascii = String(name || '')
     .toLowerCase()
@@ -57,7 +57,7 @@ export function slugify(name) {
   return ascii.length >= 2 ? ascii : `proj-${Date.now().toString(36).slice(-6)}`;
 }
 
-// ---------------------------------------------------------------- 项目
+// ---------------------------------------------------------------- Projects
 
 export async function listProjects(dir) {
   const entries = await readdir(projectsDir(dir), { withFileTypes: true }).catch(() => []);
@@ -110,7 +110,7 @@ export async function removeProject(dir, slug) {
   await rm(projectDir(dir, slug), { recursive: true, force: true });
 }
 
-// ---------------------------------------------------------------- 页面
+// ---------------------------------------------------------------- Pages
 
 export async function listPages(dir, slug) {
   const files = await readdir(pagesDir(dir, slug)).catch(() => []);
@@ -140,7 +140,7 @@ export async function getPage(dir, slug, ref) {
   return raw ? normalizePage(raw) : null;
 }
 
-/** --page 3 或 --page p03 都接受 */
+/** Accepts both --page 3 and --page p03 */
 export async function resolvePageId(dir, slug, ref) {
   const pages = await listPages(dir, slug);
   const text = String(ref ?? '').trim();
@@ -162,12 +162,12 @@ async function nextPageId(dir, slug) {
 }
 
 /**
- * 新建一页。默认给「一个占满整页的框」当起手，不是版式预设——
- * 怎么排由用户/AI 自己拖。
+ * Create a page. By default it starts with "one frame filling the whole page", not a layout preset --
+ * how to arrange it is up to the user/AI to drag.
  */
 export async function createPage(dir, slug, { title = '', size, items } = {}) {
   const project = await getProject(dir, slug);
-  if (!project) throw new Error(`项目不存在：${slug}`);
+  if (!project) throw new Error(`Project not found: ${slug}`);
   const pages = await listPages(dir, slug);
   const id = await nextPageId(dir, slug);
   const sizes = { page: [768, 1280], 'page-hd': [1152, 1920], square: [1024, 1024], wide: [1536, 1024] };
@@ -196,7 +196,7 @@ export async function createPage(dir, slug, { title = '', size, items } = {}) {
 }
 
 /**
- * 保存页面：算 rev、写文件、记 journal。
+ * Save a page: compute rev, write file, record journal.
  * @returns {{page:object, rev:number, ops:Array}}
  */
 export async function savePage(dir, slug, page, { actor = 'cli' } = {}) {
@@ -232,7 +232,7 @@ async function writePageFile(dir, slug, page, { actor = 'cli', before = null, op
 
 export async function removePage(dir, slug, ref) {
   const pageId = await resolvePageId(dir, slug, ref);
-  if (!pageId) throw new Error(`找不到页面：${ref}`);
+  if (!pageId) throw new Error(`Page not found: ${ref}`);
   await rm(join(pagesDir(dir, slug), `${pageId}.json`), { force: true });
   const project = await getProject(dir, slug);
   project.pages = project.pages.filter((id) => id !== pageId);
@@ -244,7 +244,7 @@ export async function removePage(dir, slug, ref) {
   return { pageId, rev };
 }
 
-/** 重排页序：传入页面 id 或序号的数组 */
+/** Reorder pages: pass an array of page ids or indices */
 export async function reorderPages(dir, slug, order) {
   const pages = await listPages(dir, slug);
   const ids = order
@@ -268,18 +268,18 @@ export async function reorderPages(dir, slug, order) {
   return listPages(dir, slug);
 }
 
-// ---------------------------------------------------------------- 版本
+// ---------------------------------------------------------------- Versions
 
 export async function getVersions(dir, slug) {
   const raw = (await readJson(versionsFile(dir, slug), null)) || {};
   const items = Array.isArray(raw.items) ? raw.items : [];
   const currentByPage = { ...(raw.currentByPage || {}) };
-  // 兼容旧格式：单个 current 字符串，归到它所属的那一页
+  // Backward compatibility: a single current string is assigned to its page
   if (raw.current && !Object.keys(currentByPage).length) {
     const picked = items.find((v) => v.id === raw.current);
     if (picked) currentByPage[picked.page] = picked.id;
   }
-  // 有图但没有采用记录的页，默认取该页最新一版（不覆盖已有的选择）
+  // Pages with images but no adoption record default to the latest version (does not override existing choices)
   const latestByPage = {};
   for (const item of items) latestByPage[item.page] = item.id;
   for (const [pageId, versionId] of Object.entries(latestByPage)) {
@@ -288,7 +288,7 @@ export async function getVersions(dir, slug) {
   return { currentByPage, items };
 }
 
-/** 某一页当前采用的版本 id */
+/** The currently adopted version id for a page */
 export function currentOf(store, pageId) {
   return store?.currentByPage?.[pageId] || '';
 }
@@ -300,7 +300,7 @@ export async function addVersion(dir, slug, version) {
   store.items.push(item);
   store.currentByPage[item.page] = id;
   await writeJson(versionsFile(dir, slug), store);
-  // 出图和修图都留一份可复盘的原文；其余版本只有 versions.json 里那条摘要
+  // Rendering and editing both keep a reviewable original; other versions only have the summary in versions.json
   if (version.promptJson || version.editPrompt) {
     await writeJson(join(projectDir(dir, slug), 'versions', `${id}.json`), {
       id,
@@ -321,14 +321,14 @@ export async function addVersion(dir, slug, version) {
 export async function setCurrentVersion(dir, slug, pageId, versionId) {
   const store = await getVersions(dir, slug);
   const picked = store.items.find((v) => v.id === versionId);
-  if (!picked) throw new Error(`版本不存在：${versionId}`);
-  if (pageId && picked.page !== pageId) throw new Error(`版本 ${versionId} 不属于第 ${pageId} 页`);
+  if (!picked) throw new Error(`Version not found: ${versionId}`);
+  if (pageId && picked.page !== pageId) throw new Error(`Version ${versionId} does not belong to page ${pageId}`);
   store.currentByPage[picked.page] = versionId;
   await writeJson(versionsFile(dir, slug), store);
   return store;
 }
 
-// ---------------------------------------------------------------- 图片
+// ---------------------------------------------------------------- Images
 
 export async function saveImage(dir, slug, buffer, ext = 'png') {
   const hash = createHash('sha256').update(buffer).digest('hex');
@@ -346,7 +346,7 @@ export async function imageBytes(dir, slug, file) {
   return readFile(join(imagesDir(dir, slug), file));
 }
 
-// ---------------------------------------------------------------- 变更日志
+// ---------------------------------------------------------------- Change journal
 
 const MAX_JOURNAL_BYTES = 512 * 1024;
 
@@ -361,7 +361,7 @@ async function appendJournal(dir, entry) {
       await writeFile(file, `${keep.join('\n')}\n`, 'utf8');
     }
   } catch {
-    /* 裁剪失败不影响写入 */
+    /* Trimming failure does not affect the write */
   }
 }
 
@@ -385,8 +385,8 @@ export async function readJournal(dir) {
 }
 
 /**
- * 自 since 版本之后的所有变更，按页面聚合。
- * @param {number} [since] 默认用 state.ackedRev
+ * All changes after the "since" rev, grouped by page.
+ * @param {number} [since] defaults to state.ackedRev
  */
 export async function changes(dir, since) {
   const state = await readState(dir);
@@ -415,7 +415,7 @@ export async function changes(dir, since) {
   };
 }
 
-/** 确认已同步：把 ackedRev 推到当前 rev */
+/** Acknowledge sync: push ackedRev to the current rev */
 export async function ack(dir) {
   const state = await readState(dir);
   await writeState(dir, { ...state, ackedRev: state.rev });

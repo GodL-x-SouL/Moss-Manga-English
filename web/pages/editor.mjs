@@ -1,5 +1,5 @@
-// 编辑页：左页序 / 中画布 + 工作台 / 右属性面板。
-// 页面是单层 items；快捷键 Delete 删除、Ctrl+C/V 复制粘贴、Ctrl+Z 撤销。
+// Editor page: page list on the left / canvas + workbench in the middle / properties panel on the right.
+// A page is a flat list of items; shortcuts: Delete removes, Ctrl+C/V copy/paste, Ctrl+Z undo.
 
 import {
   html,
@@ -30,10 +30,10 @@ import { useLivePage } from '../realtime.mjs';
 import { openDock, trackTask, useTaskForPage } from '../tasks.mjs';
 import { createItem } from '../../core/manga-doc.mjs';
 
-// 格子底色的不透明度：存在浏览器里，所有页面、下次打开都沿用
+// Panel fill opacity: stored in the browser, shared across pages and sessions
 const FILL_ALPHA_KEY = 'moss.fillAlpha';
 const DEFAULT_FILL_ALPHA = 0.5;
-// 左侧工作台的收起状态也记在浏览器里
+// Workbench collapsed state is also stored in the browser
 const WB_COLLAPSED_KEY = 'moss.wbCollapsed';
 
 function readWbCollapsed() {
@@ -50,14 +50,14 @@ function readFillAlpha() {
     const value = Number(raw);
     if (raw !== null && Number.isFinite(value) && value >= 0 && value <= 1) return value;
   } catch {
-    /* 隐私模式读不了就用默认值 */
+    /* If private mode blocks storage, use defaults */
   }
   return DEFAULT_FILL_ALPHA;
 }
 
 export default function EditorPage({ projectId, pageId, config, onOpenSettings }) {
   const [project, setProject] = useState(null);
-  // 角色表由「角色表」弹窗维护，存完走 app.project；这里以最新的那份为准
+  // Characters are maintained in the Characters modal and saved to app.project; use the latest copy here
   const liveProject = useApp().project;
   const currentProject = liveProject && liveProject.slug === projectId ? liveProject : project;
   const characters = currentProject?.characters || [];
@@ -65,9 +65,9 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   const [pagesLoaded, setPagesLoaded] = useState(false);
   const [page, setPage] = useState(null);
   const [versions, setVersions] = useState([]);
-  // 修图真正会拿来当参考的那一版（永远是渲染版，由服务端算好）
+  // The version actually used as the edit reference (always the rendered one, computed server-side)
   const [editBase, setEditBase] = useState(null);
-  // 推荐从哪一版改（渲染版），只是提示
+  // Recommended source version (rendered), just a hint
   const [current, setCurrent] = useState('');
   const [selection, setSelection] = useState(null);
   const [tab, setTab] = useState('prompt');
@@ -75,20 +75,20 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   const [zoom, setZoom] = useState(1);
   const [showBoxes, setShowBoxes] = useState(true);
   const [dockCollapsed, setDockCollapsedState] = useState(readWbCollapsed);
-  // 工具栏「视图」是 hover 展开的小面板：缩放 / 底色 / 网格
+  // The toolbar "View" is a hover panel: zoom / fill / grid
   const [viewOpen, setViewOpen] = useState(false);
   const viewTimer = useRef(null);
   const [grid, setGrid] = useState(4);
   const [fillAlpha, setFillAlphaState] = useState(readFillAlpha);
   const [changes, setChanges] = useState(null);
   const [showExport, setShowExport] = useState(false);
-  // 导出范围：页码，两端都含
+  // Export range: page numbers, both ends inclusive
   const [exportRange, setExportRange] = useState({ from: 1, to: 1 });
   const [exporting, setExporting] = useState(false);
-  // 导出形式：长图 PNG / 每页一张 PDF；PDF 才有密码，密码只在内存里
+  // Export format: one long PNG / one PDF per page; only PDF has a password, held in memory only
   const [exportKind, setExportKind] = useState('pdf');
   const [exportPassword, setExportPassword] = useState('');
-  // 修图：点按钮开弹窗，弹窗里画框/涂鸦 + 写指令
+  // Editing: the button opens a modal for drawing masks/scribbles and writing instructions
   const [editOpen, setEditOpen] = useState(false);
 
   const stageRef = useRef(null);
@@ -96,7 +96,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   const saveTimer = useRef(null);
   const dirtyRef = useRef(false);
   const savingRef = useRef(false);
-  // 页面文件的 mtime：直接改 JSON 时 rev 不变，靠它判断「是不是新的」
+  // Page file mtime: when JSON is edited directly, rev stays the same, so mtime tells us if it is new
   const pageMtimeRef = useRef(0);
   const createdFirst = useRef(false);
   const history = useRef([]);
@@ -106,7 +106,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     pageRef.current = page;
   }, [page]);
 
-  // Agent / CLI 改完存档后自动跟上：先比 rev，本地有未保存改动就等保存完再拉
+  // Auto-follow after Agent/CLI edits: compare rev first; if there are unsaved local changes, wait until saved before refetching
   const flushLive = useLivePage({
     projectId,
     pageId,
@@ -125,7 +125,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     try {
       localStorage.setItem(FILL_ALPHA_KEY, String(value));
     } catch {
-      /* 存不了就只在本次会话里生效 */
+      /* If saving fails, apply for this session only */
     }
   }
 
@@ -134,11 +134,11 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     try {
       localStorage.setItem(WB_COLLAPSED_KEY, value ? '1' : '0');
     } catch {
-      /* 同上 */
+      /* Same as above */
     }
   }
 
-  // 「视图」面板：鼠标移到上面就展开，移开稍等再收，免得来回穿缝隙时闪
+  // "View" panel: opens on hover, closes after a short delay to avoid flicker when crossing gaps
   function openView() {
     if (viewTimer.current) clearTimeout(viewTimer.current);
     viewTimer.current = null;
@@ -152,7 +152,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
 
   useEffect(() => () => viewTimer.current && clearTimeout(viewTimer.current), []);
 
-  /** 项目变了（Agent 改角色表、项目设置）时也要跟上 */
+  /** Also follow project changes (Agent edits characters or project settings) */
   function loadProject() {
     return api(`/api/projects/${projectId}`)
       .then((proj) => {
@@ -234,7 +234,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     return () => ro.disconnect();
   }, [page?.size?.[0], page?.size?.[1], page]);
 
-  // ---- 快捷键
+  // ---- Keyboard shortcuts
   useEffect(() => {
     const onKey = (e) => {
       const tag = (e.target?.tagName || '').toLowerCase();
@@ -276,7 +276,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       .catch(() => {});
   }
 
-  /** 只刷新版本相关状态（不动页面内容，免得冲掉没保存的编辑） */
+  /** Refresh version-related state only (do not touch page content, to avoid overwriting unsaved edits) */
   function reloadVersions(id) {
     return api(`/api/projects/${projectId}/pages/${id}`)
       .then((data) => {
@@ -287,7 +287,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       .catch(() => {});
   }
 
-  /** 打开修图弹窗前先确认基准版本：换过历史版本时，弹窗里的图必须跟着换 */
+  /** Confirm the base version before opening the edit modal: after switching history versions, the image must follow */
   async function openEdit() {
     if (!page || generating) return;
     await reloadVersions(page.id);
@@ -307,14 +307,14 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       .catch(() => {});
   }
 
-  /** selection 统一形状：{ kind, id, ids }，id 是主选中项，ids 是全部选中 */
+  /** selection has a uniform shape: { kind, id, ids }; id is the primary selection, ids are all selected */
   function select(next) {
     if (!next) return setSelection(null);
     const ids = Array.isArray(next.ids) && next.ids.length ? next.ids : [next.id];
     setSelection({ kind: next.kind, id: next.id || ids[ids.length - 1], ids });
   }
 
-  // ---- 修改与历史
+  // ---- Edits and history
   function snapshot() {
     const cur = pageRef.current;
     if (!cur) return;
@@ -335,7 +335,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     scheduleSave();
   }
 
-  /** 拖拽过程中只更新视图，不进历史；list 是 [{ id, bbox }] */
+  /** During drag, update the view only, no history entry; list is [{ id, bbox }] */
   function updateBbox(list) {
     const cur = pageRef.current;
     if (!cur || !list?.length) return;
@@ -348,7 +348,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   function undo() {
     const snap = history.current.pop();
     if (!snap) {
-      toast('没有可撤销的操作');
+      toast('Nothing to undo');
       return;
     }
     const prev = JSON.parse(snap);
@@ -366,7 +366,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       .map((it) => JSON.parse(JSON.stringify(it)));
     if (!items.length) return;
     clipboard.current = items;
-    toast(items.length > 1 ? `已复制 ${items.length} 项` : `已复制${itemType(items[0].type)?.label || '项'}`);
+    toast(items.length > 1 ? `Copied ${items.length} items` : `Copied${itemType(items[0].type)?.label || 'item'}`);
   }
 
   function paste() {
@@ -384,7 +384,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     setTimeout(saveNow, 60);
   }
 
-  /** 当前选中的 id 列表（单选也返回单元素数组） */
+  /** List of currently selected ids (single selection returns a one-element array) */
   function idsOfSelection() {
     if (!selection) return [];
     if (Array.isArray(selection.ids) && selection.ids.length) return selection.ids;
@@ -414,7 +414,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       toast(err.message, 'bad');
     } finally {
       savingRef.current = false;
-      // 保存期间攒下的外部更新，现在可以取了
+      // External updates accumulated during save can now be applied
       flushLive();
     }
   }
@@ -431,7 +431,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   async function generate() {
     if (!page || generating) return;
     if (!config?.workflow?.name) {
-      toast('还没有工作流：在设置里粘贴 ComfyUI「导出 (API)」的 JSON，或让 Agent 用 workflow save 导入', 'bad');
+      toast('No workflow yet: paste the ComfyUI "Export (API)" JSON in Settings, or have the Agent import one with workflow save', 'bad');
       onOpenSettings?.();
       return;
     }
@@ -439,13 +439,13 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       const res = await apiPost(`/api/projects/${projectId}/pages/${page.id}/render`, {});
       trackTask(res.task);
       openDock();
-      toast(`已提交生成任务 · 第 ${page.index} 页`);
+      toast(`Generate task submitted - Page ${page.index}`);
     } catch (err) {
       toast(err.message, 'bad');
     }
   }
 
-  /** 修图：弹窗里框好区域、写好指令，交给编辑模型，改完存新版本 */
+  /** Editing: mark the region and write instructions, hand off to the edit model, save result as a new version */
   async function startEdit({ prompt: request, overlay, marks }) {
     if (!page || !request || generating) return;
     try {
@@ -456,7 +456,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       trackTask(res.task);
       openDock();
       setEditOpen(false);
-      toast(`已提交修图任务 · 第 ${page.index} 页`);
+      toast(`Edit task submitted - Page ${page.index}`);
     } catch (err) {
       toast(err.message, 'bad');
     }
@@ -474,7 +474,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
 
   async function removePage() {
     if (!page) return;
-    if (!confirm(`删除第 ${page.index} 页？这一页的历史图会一起删掉。`)) return;
+    if (!confirm(`Delete page ${page.index}? All history images for this page will be deleted too.`)) return;
     try {
       await apiDelete(`/api/projects/${projectId}/pages/${page.id}`);
       const rest = pages.filter((p) => p.id !== page.id);
@@ -496,7 +496,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   async function confirmChanges() {
     try {
       await apiPost('/api/ack', {});
-      toast('已确认');
+      toast('Confirmed');
       loadChanges();
     } catch (err) {
       toast(err.message, 'bad');
@@ -507,7 +507,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     setCurrent(id);
     try {
       await apiPost(`/api/projects/${projectId}/versions/current`, { id, pageId: page.id });
-      // 换版本要顺带刷新 editBase，否则打开修图弹窗还是拿旧的那张图
+      // Switching versions must also refresh editBase, otherwise the edit modal still uses the old image
       await reloadVersions(page.id);
       refreshPages();
     } catch (err) {
@@ -526,7 +526,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     return items;
   }
 
-  /** 打开导出弹窗：范围默认整本 */
+  /** Open the export modal: range defaults to the whole book */
   function openExport() {
     const indexes = pages.map((p) => Number(p.index)).filter(Number.isFinite);
     setExportRange({
@@ -536,14 +536,14 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     setShowExport(true);
   }
 
-  /** 导出文件名：项目名 + 页码范围，避免不同区间导出互相覆盖 */
+  /** Export filename: project name + page range, so different ranges do not overwrite each other */
   function exportName(from, to) {
     const base = project?.name || 'chapter';
     if (from === to) return `${base} p${String(from).padStart(2, '0')}`;
     return `${base} p${String(from).padStart(2, '0')}-p${String(to).padStart(2, '0')}`;
   }
 
-  /** 导出：按弹窗里选的格式和页码走，PDF 才带密码 */
+  /** Export: follow the format and page range chosen in the modal; only PDF carries a password */
   async function doExport() {
     const from = Math.min(exportRange.from, exportRange.to);
     const to = Math.max(exportRange.from, exportRange.to);
@@ -560,7 +560,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     }
   }
 
-  if (!page) return html`<div class="page-scroll"><div class="container">载入中…</div></div>`;
+  if (!page) return html`<div class="page-scroll"><div class="container">Loading...</div></div>`;
 
   const warnings = compiled?.warnings || [];
   const errors = warnings.filter((w) => w.level === 'error');
@@ -570,7 +570,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   const selected = selection ? page.items.find((it) => it.id === selection.id) : null;
   const version = versions.find((v) => v.id === current) || versions.slice(-1)[0];
   const image = version?.image || '';
-  // 本页的生成状态由任务队列决定（store 里是服务器镜像）
+  // This page's generation state comes from the task store (a mirror of the server)
   const pageTask = useTaskForPage(page?.id);
   const generating = Boolean(pageTask && (pageTask.status === 'queued' || pageTask.status === 'running'));
   const editing = Boolean(generating && pageTask.kind === 'edit');
@@ -580,7 +580,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
 
   function addItem(type) {
     if (type === 'character' && !characters.length) {
-      toast('项目还没有角色：点顶栏「角色表」先添加', 'bad');
+      toast('No characters in this project: add some via "Characters" in the top bar', 'bad');
       return;
     }
     const def = itemType(type);
@@ -590,10 +590,10 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       else if (f.type === 'tags' || f.type === 'palette') patch[f.key] = [];
     }
     const bbox = type === 'bubble' ? [400, 140, 680, 320] : type === 'native' ? [40, 40, 400, 160] : type === 'character' ? [40, 900, 300, 1240] : [40, 420, 728, 780];
-    const item = createItem(type, { bbox, ...(type === 'bubble' ? { text: '新台词' } : {}), ...patch });
+    const item = createItem(type, { bbox, ...(type === 'bubble' ? { text: 'New line' } : {}), ...patch });
     mutate((cur) => ({ ...cur, items: [...cur.items, item] }));
     select({ kind: item.type, id: item.id });
-    if (type === 'character') toast('在右栏选一下这是谁');
+    if (type === 'character') toast('Select who this is in the right panel');
     setTimeout(saveNow, 60);
   }
 
@@ -613,12 +613,12 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     mutate((cur) => ({ ...cur, items: cur.items.map((it) => (it.id === id ? { ...it, ...patch } : it)) }));
   }
 
-  // ------------------------------------------------ 左侧工作台（提示词 / 历史 / 变更）
-  // 收起后只剩一列竖排页签，点哪个就展开并切过去。
+  // ------------------------------------------------ Left workbench (Prompt / History / Changes)
+  // When collapsed, only a vertical strip of tabs remains; clicking one expands and switches to it.
   const TABS = [
-    ['prompt', '提示词'],
-    ['history', '历史'],
-    ['changes', '变更'],
+    ['prompt', 'Prompt'],
+    ['history', 'History'],
+    ['changes', 'Changes'],
   ];
 
   function tabBadge(key) {
@@ -644,16 +644,16 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
         ? html`<${HistoryPanel} versions=${versions} current=${current} onPick=${pickVersion} />`
         : html`<${ChangesPanel} changes=${changes} onReload=${loadChanges} onAck=${confirmChanges} />`;
 
-  // 导出弹窗用的一行摘要：选了多少页、有没有没图会被跳过
+  // One-line summary for the export modal: page count and whether pages without images will be skipped
   const exportSorted = [...pages].sort((a, b) => a.index - b.index);
   const exportPicked = pagesInRange(exportSorted, exportRange.from, exportRange.to);
   const exportWithImage = exportPicked.filter((p) => p.cover).length;
   const exportMissing = exportPicked.length - exportWithImage;
   const exportSummary = exportWithImage
-    ? `将导出 ${exportWithImage} 页${exportMissing ? `（${exportMissing} 页还没图，会跳过）` : ''}`
+    ? `Exporting ${exportWithImage} pages${exportMissing ? ` (${exportMissing} page(s) without images will be skipped)` : ''}`
     : exportPicked.length
-      ? '这段页码里还没有图'
-      : '这个范围里没有页面';
+      ? 'No images in this page range'
+      : 'No pages in this range';
 
   return html`<div class="editor">
     <aside class="rail">
@@ -663,25 +663,25 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
           (p) => html`<div class=${cls('pg', p.id === page.id && 'on')} key=${p.id} onClick=${() => go(`/p/${projectId}/p/${p.id}`)}>
             <span class="n">${String(p.index).padStart(2, '0')}</span>
             <div class="thumb">
-              ${p.cover ? html`<img src=${p.cover} alt="" loading="lazy" />` : html`<span class="ghost">${p.items}项</span>`}
+              ${p.cover ? html`<img src=${p.cover} alt="" loading="lazy" />` : html`<span class="ghost">${p.items} items</span>`}
             </div>
           </div>`
         )}
       </div>
       <div class="rail-foot">
-        <button class="btn sm grow" onClick=${addPage}>＋ 新页</button>
-        <button class="btn sm ghost" onClick=${removePage}>删</button>
+        <button class="btn sm grow" onClick=${addPage}> + New Page</button>
+        <button class="btn sm ghost" onClick=${removePage}>Delete</button>
       </div>
     </aside>
 
     ${dockCollapsed
       ? html`<aside class="wb collapsed">
-          <button class="wb-expand" title="展开工作台" onClick=${() => setDockCollapsed(false)}>›</button>
+          <button class="wb-expand" title="Expand workbench" onClick=${() => setDockCollapsed(false)}>›</button>
           ${TABS.map(
             ([key, label]) => html`<div
               class=${cls('wb-vtab', tab === key && 'on')}
               key=${key}
-              title=${`展开并切到${label}`}
+              title=${`Expand and switch to ${label}`}
               onClick=${() => openTab(key)}
             >
               <span class="vt">${label}</span>
@@ -697,11 +697,11 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
               </div>`
             )}
             <div class="spacer"></div>
-            <button class="wb-fold" title="收起工作台" onClick=${() => setDockCollapsed(true)}>‹</button>
+            <button class="wb-fold" title="Collapse workbench" onClick=${() => setDockCollapsed(true)}>‹</button>
           </div>
           <div class="wb-body">${workbenchBody}</div>
-          <div class="wb-foot" title=${version ? `${version.id} · seed ${version.seed}` : '还没有生成过'}>
-            ${version ? `${version.id} · seed ${version.seed}` : '还没有生成过'}
+          <div class="wb-foot" title=${version ? `${version.id} · seed ${version.seed}` : 'Not rendered yet'}>
+            ${version ? `${version.id} · seed ${version.seed}` : 'Not rendered yet'}
           </div>
         </aside>`}
 
@@ -711,31 +711,31 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
           class="input"
           style="width:160px;border-color:var(--line);padding:2px 6px;font-size:12px"
           value=${page.title || ''}
-          placeholder=${`第 ${page.index} 页`}
+          placeholder=${`Page ${page.index}`}
           onInput=${(e) => mutate({ title: e.currentTarget.value })}
         />
-        <span class="meta">${page.size[0]}×${page.size[1]} · ${page.items.length} 项 · rev ${page.rev}</span>
+        <span class="meta">${page.size[0]}×${page.size[1]} · ${page.items.length} items - rev ${page.rev}</span>
         ${errors.length
-          ? html`<span class="tag" style="background:var(--danger);color:#fff">${errors.length} 个错误</span>`
+          ? html`<span class="tag" style="background:var(--danger);color:#fff">${errors.length} errors</span>`
           : warns.length
-            ? html`<span class="tag">${warns.length} 个提醒</span>`
+            ? html`<span class="tag">${warns.length} warnings</span>`
             : null}
         <div class="spacer"></div>
         <div class="head-group actions">
-          <button class="btn ghost" onClick=${undo} title="Ctrl+Z">撤销</button>
-          <button class="btn ghost" onClick=${openExport}>导出</button>
+          <button class="btn ghost" onClick=${undo} title="Ctrl+Z">Undo</button>
+          <button class="btn ghost" onClick=${openExport}>Export</button>
           ${canEdit
             ? html`<button
                 class="btn accent"
                 disabled=${generating || !editBase}
-                title=${editBase ? `修 v${String(editBase.id).replace(/^v/, '')} 这一版（弹出涂鸦框选）` : '这一页还没有渲染图'}
+                title=${editBase ? `Edit v${String(editBase.id).replace(/^v/, '')} (opens the scribble modal)` : 'This page has no rendered image yet'}
                 onClick=${openEdit}
               >
-                ${editing ? '修图中…' : '修图'}
+                ${editing ? 'Editing...' : 'Edit'}
               </button>`
             : null}
           <button class="btn inv" disabled=${errors.length > 0 || generating} onClick=${generate}>
-            ${generating && !editing ? (queuedHere ? '排队中' : '生成中…') : '生成'}
+            ${generating && !editing ? (queuedHere ? 'Queued' : 'Generating...') : 'Generate'}
           </button>
         </div>
       </div>
@@ -784,27 +784,27 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
         <div class="canvas-tools">
           <button
             class=${cls('canvas-toggle', !showBoxes && 'off')}
-            title="画布上的格子框、序号和标签要不要显示"
+            title="Show or hide panel boxes, numbers, and labels on the canvas"
             onClick=${() => setShowBoxes((v) => !v)}
-          >${showBoxes ? '隐藏布局信息' : '展示布局信息'}</button>
+          >${showBoxes ? 'Hide layout info' : 'Show layout info'}</button>
           <span class="tools-sep"></span>
           <div class="view-menu" onPointerEnter=${openView} onPointerLeave=${scheduleCloseView}>
-            <span class="view-trigger">视图<span class="caret">▾</span></span>
+            <span class="view-trigger">View<span class="caret">▾</span></span>
             ${viewOpen
               ? html`<div class="head-pop">
                   <label class="pop-row">
-                    <span>缩放</span>
+                    <span>Zoom</span>
                     <input type="range" min="0.5" max="3" step="0.05" value=${zoom} onInput=${(e) => setZoom(Number(e.currentTarget.value))} />
                     <span class="mono small">${Math.round(zoom * 100)}%</span>
-                    <button class="btn sm ghost" onClick=${() => setZoom(1)} title="适应画布">适应</button>
+                    <button class="btn sm ghost" onClick=${() => setZoom(1)} title="Fit to canvas">Fit</button>
                   </label>
                   <label class="pop-row">
-                    <span>底色</span>
+                    <span>Fill</span>
                     <input type="range" min="0" max="1" step="0.05" value=${fillAlpha} onInput=${(e) => setFillAlpha(Number(e.currentTarget.value))} />
                     <span class="mono small">${Math.round(fillAlpha * 100)}%</span>
                   </label>
                   <label class="pop-row">
-                    <span>网格</span>
+                    <span>Grid</span>
                     <select class="select" style="width:76px;padding:2px 18px 2px 6px;font-size:11px" value=${grid} onChange=${(e) => setGrid(Number(e.currentTarget.value))}>
                       ${[1, 2, 4, 8, 16].map((n) => html`<option value=${n}>${n}px</option>`)}
                     </select>
@@ -824,33 +824,33 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
         </div>
 
         <div class="canvas-hint">
-          <span><span class="k">Ctrl</span>滚轮 缩放</span>
-          <span><span class="k">Shift</span>点击 多选</span>
-          <span><span class="k">Alt</span>点击 穿透</span>
-          <span><span class="k">Ctrl</span><span class="k">Z</span>撤销</span>
-          <span><span class="k">Del</span>删除</span>
+          <span><span class="k">Ctrl</span>wheel to zoom</span>
+          <span><span class="k">Shift</span>click: multi-select</span>
+          <span><span class="k">Alt</span>click: click through</span>
+          <span><span class="k">Ctrl</span><span class="k">Z</span>Undo</span>
+          <span><span class="k">Del</span>Delete</span>
         </div>
       </div>
     </section>
 
     <aside class="inspect">
-      <div class="inspect-head">${multi ? `已选 ${selectedIds.length} 项` : selected ? `${itemType(selected.type)?.label || selected.type}属性` : '页面属性'}</div>
+      <div class="inspect-head">${multi ? `${selectedIds.length} items selected` : selected ? `${itemType(selected.type)?.label || selected.type} properties` : 'Page properties'}</div>
       <div class="inspect-body">${multi
         ? html`<div class="col">
-            <div class="hint">多选：可以直接在画布上整体拖动，右侧不提供逐项编辑。Shift + 点击可加减选。</div>
+            <div class="hint">Multi-select: drag the whole group on the canvas; the right panel does not offer per-item editing. Shift + click adds/removes items.</div>
             <div class="col" style="gap:3px">
               ${selectedIds.map((id) => {
                 const it = page.items.find((one) => one.id === id);
                 if (!it) return null;
                 return html`<div class="rowitem" onClick=${() => select({ kind: it.type, id })}>
                   <span class="mono small">${itemType(it.type)?.label || it.type}</span>
-                  <span class="grow ellipsis">${(it.note || it.text || it.desc || it.caption || '（空）').slice(0, 40)}</span>
+                  <span class="grow ellipsis">${(it.note || it.text || it.desc || it.caption || '(empty)').slice(0, 40)}</span>
                 </div>`;
               })}
             </div>
             <div class="row">
-              <button class="btn sm ghost grow" onClick=${() => setSelection(null)}>取消选择</button>
-              <button class="btn sm ghost" onClick=${() => removeItems(selectedIds)}>删除</button>
+              <button class="btn sm ghost grow" onClick=${() => setSelection(null)}>Deselect</button>
+              <button class="btn sm ghost" onClick=${() => removeItems(selectedIds)}>Delete</button>
             </div>
           </div>`
         : selected
@@ -868,11 +868,11 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     ${showExport
       ? html`<div class="modal-mask" onClick=${(e) => e.target === e.currentTarget && !exporting && setShowExport(false)}>
           <div class="modal export-modal">
-            <header>导出</header>
+            <header>Export</header>
             <div class="body">
               <div class="export-range">
                 <div class="field">
-                  <label>起始页</label>
+                  <label>Start page</label>
                   <select
                     class="select"
                     value=${exportRange.from}
@@ -881,11 +881,11 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
                       setExportRange({ from, to: Math.max(from, exportRange.to) });
                     }}
                   >
-                    ${exportSorted.map((p) => html`<option value=${p.index}>${`第 ${p.index} 页${p.title ? ` · ${p.title}` : ''}`}</option>`)}
+                    ${exportSorted.map((p) => html`<option value=${p.index}>${`Page ${p.index}${p.title ? ` · ${p.title}` : ''}`}</option>`)}
                   </select>
                 </div>
                 <div class="field">
-                  <label>结束页</label>
+                  <label>End page</label>
                   <select
                     class="select"
                     value=${exportRange.to}
@@ -894,28 +894,28 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
                       setExportRange({ from: Math.min(exportRange.from, to), to });
                     }}
                   >
-                    ${exportSorted.map((p) => html`<option value=${p.index}>${`第 ${p.index} 页${p.title ? ` · ${p.title}` : ''}`}</option>`)}
+                    ${exportSorted.map((p) => html`<option value=${p.index}>${`Page ${p.index}${p.title ? ` · ${p.title}` : ''}`}</option>`)}
                   </select>
                 </div>
               </div>
 
               <div class="field">
-                <label>导出方式</label>
+                <label>Format</label>
                 <div class="seg">
-                  <button class=${cls('seg-item', exportKind === 'pdf' && 'on')} onClick=${() => setExportKind('pdf')}>PDF 每页一张</button>
-                  <button class=${cls('seg-item', exportKind === 'long' && 'on')} onClick=${() => setExportKind('long')}>单张长图 PNG</button>
+                  <button class=${cls('seg-item', exportKind === 'pdf' && 'on')} onClick=${() => setExportKind('pdf')}>PDF (one per page)</button>
+                  <button class=${cls('seg-item', exportKind === 'long' && 'on')} onClick=${() => setExportKind('long')}>Single long PNG</button>
                 </div>
               </div>
 
               ${exportKind === 'pdf'
                 ? html`<div class="field">
-                    <label>打开密码（可留空）</label>
+                    <label>Open password (optional)</label>
                     <input
                       class="input"
                       type="password"
                       autocomplete="new-password"
                       value=${exportPassword}
-                      placeholder="留空 = 不加密"
+                      placeholder="Leave blank = no encryption"
                       onInput=${(e) => setExportPassword(e.currentTarget.value)}
                     />
                   </div>`
@@ -924,9 +924,9 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
               <div class="hint">${exportSummary}</div>
             </div>
             <footer>
-              <button class="btn ghost" disabled=${exporting} onClick=${() => setShowExport(false)}>取消</button>
+              <button class="btn ghost" disabled=${exporting} onClick=${() => setShowExport(false)}>Cancel</button>
               <button class="btn inv" disabled=${exporting || !exportWithImage} onClick=${() => doExport()}>
-                ${exporting ? '导出中…' : '导出'}
+                ${exporting ? 'Exporting...' : 'Export'}
               </button>
             </footer>
           </div>
@@ -941,8 +941,8 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     />
   </div>`;
 
-  // ---------------------------------------------------------------- 页面属性
+  // ---------------------------------------------------------------- Page properties
 
-  // ---------------------------------------------------------------- 工作台
+  // ---------------------------------------------------------------- Workbench
 
 }

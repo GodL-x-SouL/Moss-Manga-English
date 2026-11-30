@@ -1,17 +1,17 @@
-// 画布：把每个 item 画成「带标签的框」。
+// Canvas: draw each item as a labeled box.
 import { canvasLabel } from '../../config/manga.mjs';
 //
-// 不渲染真实气泡形状——标注清楚比画得像更重要：
-//   分格：标签写「格 · 全景/矩形」，里面是画面描述
-//   文字：标签写【旁白】【对话】…，里面是台词
-// 框半透明，方便看清和底下生成图的区别。
+// No real speech-bubble shapes -- clarity beats visual fidelity:
+//   Panels: label "Panel - wide / rect", content is the image description
+//   Text: labels like [Narration] [Dialogue] ..., content is the line
+// Boxes are translucent so they stand out from the generated image underneath.
 
 import { html, useRef, useState, useEffect } from '../lib.mjs';
 
 const MIN_SIZE = 40;
 const SNAP = 6;
 
-/** 类型颜色：按名字确定性推导。描边固定要实；底色透明度由右上的「底色」滑杆给 */
+/** Type color: derived deterministically from the name. Border is always solid; fill opacity comes from the "Fill" slider at top right */
 function typeColor(name, alpha = 0.5) {
   let hash = 0;
   for (const ch of String(name || '')) hash = (hash * 31 + ch.codePointAt(0)) % 997;
@@ -27,7 +27,7 @@ function isVertical(page, item) {
   return page.vertical !== false;
 }
 
-/** 竖排：每列若干字，从右往左，整体居中 */
+/** Vertical: N chars per column, right to left, centered overall */
 function verticalColumns(text, bbox, fs) {
   const [x1, y1, x2, y2] = bbox;
   const perCol = Math.max(1, Math.floor((y2 - y1 - fs) / (fs * 1.1)));
@@ -42,7 +42,7 @@ function verticalColumns(text, bbox, fs) {
   return cols.map((col, i) => ({ x: startX - i * step, y: startY, chars: col }));
 }
 
-/** 横排：按宽度折行，整体居中 */
+/** Horizontal: wrap by width, centered overall */
 function horizontalLines(text, bbox, fs) {
   const [x1, y1, x2, y2] = bbox;
   const perLine = Math.max(1, Math.floor((x2 - x1 - 12) / (fs * 1.02)));
@@ -76,11 +76,11 @@ function ItemBox({ item, page, index, selected, primary, fillAlpha, characters }
 
   const label =
     item.type === 'character'
-      ? `角色 · ${character?.name || item.ref || '未选'}${variant ? ` · ${variant.name}` : ''}`
+      ? `Character - ${character?.name || item.ref || 'None'}${variant ? ` · ${variant.name}` : ''}`
       : canvasLabel(item, index, { page, characters });
 
   const fs = Math.max(17, Math.min(w / 13, h / 4.5, 30));
-  // 画布优先显示中文备注：英文提示词是给模型看的，不是给人看的
+  // The canvas shows the human-facing note first; the English prompt is for the model, not for people
   const look = [character?.look, variant?.look].filter(Boolean).join(', ');
   const body =
     item.note ||
@@ -92,7 +92,7 @@ function ItemBox({ item, page, index, selected, primary, fillAlpha, characters }
           ? item.text || item.caption
           : item.desc || item.caption);
 
-  // 画布只做排版预览：文字一律横排显示，竖排设置只影响生成的提示词
+  // The canvas is only a layout preview: text is always shown horizontally; vertical settings only affect the generated prompt
   const vertical = false;
   const cols = vertical ? verticalColumns(body, item.bbox, fs) : [];
   const rows = !vertical ? horizontalLines(body, item.bbox, fs) : [];
@@ -157,7 +157,7 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
     return sel.id ? [sel.id] : [];
   }
 
-  /** 指针压着的所有元素，上面的排前面（items 里越靠后画得越上） */
+  /** All elements under the pointer, topmost first (later items in the array draw on top) */
   function stackAt(pt) {
     return [...page.items]
       .reverse()
@@ -165,10 +165,10 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
   }
 
   /**
-   * 命中规则：
-   *   Alt + 点击  → 在被压住的一摞里往下穿一层（选到下面的格子）
-   *   Shift + 点击 → 加选 / 减选
-   *   普通点击     → 选中最上面那个；如果点的是已选中的，就保持整组不动
+   * Hit-testing rules:
+   *   Alt + click  -> cycle one layer down through the stack (select the panel below)
+   *   Shift + click -> add to / remove from selection
+   *   Plain click    -> select the topmost; if already selected, keep the whole group as is
    */
   function onCanvasDown(event) {
     if (event.button !== 0) return;
@@ -206,7 +206,7 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
     }
 
     const primary = ids.includes(selection?.id) ? selection.id : target.id;
-    // 多选状态下单击（没有拖动）收敛成单个
+    // A click without drag in multi-select collapses to a single selection
     const collapse = !event.shiftKey && !event.altKey && ids.length > 1 ? target.id : null;
     onSelect?.({ kind: target.type, id: primary, ids });
     onBegin?.();
@@ -259,7 +259,7 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
       return;
     }
 
-    // 手柄：只改一个
+    // Handles: modify only one
     const [x1, y1, x2, y2] = base;
     const bbox = [x1, y1, x2, y2];
     if (drag.mode.includes('w')) bbox[0] = x1 + dx;

@@ -1,13 +1,13 @@
-// CLI → 预览服务器的「播报器」。
+// Reporter from the CLI to the preview server.
 //
-// 为什么需要它：Agent 用 CLI 出图时，网页原本只能等 versions.json 落地才看到一条
-// 「已完成」任务，中间那 30-40 秒一无所知。这里让 CLI 主动说一声：
-//   开始 → 心跳 → 成功/失败
+// Why it is needed: when an Agent renders via the CLI, the web UI used to only see a
+// "done" task after versions.json landed, knowing nothing for the middle 30-40 seconds. The CLI now speaks up:
+//   start → heartbeat → success/failure
 //
-// 三条铁律：
-//   1. 尽力而为：服务器没开、端口不通、超时——全部静默跳过，**绝不拖慢或搞挂出图**
-//   2. 不写 stdout：`--json` 的输出必须保持干净
-//   3. 每个请求 400ms 上限，串行不堆积（心跳丢了不影响正确性）
+// Three iron rules:
+//   1. Best-effort: server down, port closed, timeout -- all silently skipped, **never slow down or break rendering**
+//   2. Never write to stdout: `--json` output must stay clean
+//   3. 400ms cap per request, serialized without piling up (dropped heartbeats do not affect correctness)
 
 import { readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -16,7 +16,7 @@ import { join } from 'node:path';
 const TIMEOUT_MS = 400;
 const BEAT_MS = 3000;
 
-/** 找预览服务器：data/server.json → 默认端口 → 环境变量 */
+/** Find the preview server: data/server.json → default port → env var */
 async function discover(dir) {
   const fromEnv = String(process.env.MOSS_SERVER || '').trim();
   if (fromEnv) return fromEnv.replace(/\/+$/, '');
@@ -28,7 +28,7 @@ async function discover(dir) {
       if (info?.port) return `http://127.0.0.1:${info.port}`;
     }
   } catch {
-    /* 读不到就当没有 */
+    /* If unreadable, treat as absent */
   }
   return 'http://127.0.0.1:5123';
 }
@@ -54,14 +54,14 @@ async function post(base, path, body) {
 
 /**
  * @param {object} options
- * @param {string} options.dir 存档目录（用来找 server.json）
- * @returns reporter：start / tick / done / fail / stop
+ * @param {string} options.dir archive directory (used to find server.json)
+ * @returns reporter: start / tick / done / fail / stop
  */
 export async function createReporter({ dir, enabled = true } = {}) {
   if (!enabled) return noopReporter();
 
   const base = await discover(dir);
-  // 先探一下：服务器没开就直接退化成 noop，别让每次出图都白等超时
+  // Probe first: if the server is down, degrade to noop immediately instead of waiting for a timeout on every render
   const reachable = await (async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -91,7 +91,7 @@ export async function createReporter({ dir, enabled = true } = {}) {
       if (!id) return;
       void send({ op: 'beat', id });
     }, BEAT_MS);
-    // 别让这个定时器拖住进程退出
+    // Do not let this timer hold up process exit
     beatTimer.unref?.();
   }
 
@@ -102,7 +102,7 @@ export async function createReporter({ dir, enabled = true } = {}) {
   }
 
   return {
-    /** 开始：拿到服务器分配的任务 id（失败也不影响出图） */
+    /** Start: get the task id assigned by the server (failure does not affect rendering) */
     async start(meta = {}) {
       try {
         const data = await send({ op: 'start', ...meta });
@@ -114,7 +114,7 @@ export async function createReporter({ dir, enabled = true } = {}) {
       return id;
     },
 
-    /** 心跳：顺手把 progress 带上（UI 不展示，方便排查） */
+    /** Heartbeat: include progress too (not shown in UI, useful for debugging) */
     tick(progress) {
       if (!id) return;
       const at = Date.now();
@@ -133,7 +133,7 @@ export async function createReporter({ dir, enabled = true } = {}) {
     async fail(error) {
       stopBeating();
       if (!id) return;
-      await send({ op: 'fail', id, error: String(error?.message || error || '失败') });
+      await send({ op: 'fail', id, error: String(error?.message || error || 'failed') });
       id = null;
     },
 

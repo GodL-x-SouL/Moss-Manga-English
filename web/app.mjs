@@ -1,4 +1,4 @@
-// 应用根组件：顶栏 + 路由 + 设置弹窗 + 全局提示。
+// App root: top bar + routing + settings modal + global toasts.
 
 import { html, render, useEffect, useState, useRoute, useApp, setApp, useToasts, api, go, toast } from './lib.mjs';
 import ProjectsPage from './pages/projects.mjs';
@@ -16,7 +16,7 @@ function Toasts() {
   </div>`;
 }
 
-// 浅色 / 夜间：只切 <html data-theme>，配色全在 CSS 变量里
+// Light / dark: only toggle <html data-theme>; all colors live in CSS variables
 const THEME_KEY = 'moss.theme';
 
 function readTheme() {
@@ -24,7 +24,7 @@ function readTheme() {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === 'dark' || saved === 'light') return saved;
   } catch {
-    /* 隐私模式读不了就按默认来 */
+    /* If private mode blocks storage, use defaults */
   }
   return 'light';
 }
@@ -36,13 +36,13 @@ function ThemeToggle() {
     try {
       localStorage.setItem(THEME_KEY, theme);
     } catch {
-      /* 存不了就只在本次会话里生效 */
+      /* If saving fails, apply for this session only */
     }
   }, [theme]);
   const dark = theme === 'dark';
   return html`<button
     class="icon-btn theme-toggle"
-    title=${dark ? '切到浅色' : '切到夜间模式'}
+    title=${dark ? 'Switch to light' : 'Switch to dark mode'}
     onClick=${() => setTheme(dark ? 'light' : 'dark')}
   >${dark ? '☀' : '☾'}</button>`;
 }
@@ -55,14 +55,14 @@ function Topbar({ route, onOpenSettings, onOpenProjectSettings, onOpenCharacters
     <div class="brand" onClick=${() => go('/projects')}>MOSS MANGA STUDIO</div>
     <span class="tag">PREVIEW</span>
     ${route.name === 'editor' && project
-      ? html`<div class="crumb"><b>${project.name}</b>${page ? ` / 第 ${page.index} 页${page.title ? ` · ${page.title}` : ''}` : ''}</div>`
-      : html`<div class="crumb">项目</div>`}
+      ? html`<div class="crumb"><b>${project.name}</b>${page ? ` / Page ${page.index}${page.title ? ` · ${page.title}` : ''}` : ''}</div>`
+      : html`<div class="crumb">Projects</div>`}
     <div class="spacer"></div>
-    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${() => go('/projects')}>项目列表</button>` : null}
-    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenCharacters}>角色表</button>` : null}
-    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenProjectSettings}>项目设置</button>` : null}
+    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${() => go('/projects')}>Projects</button>` : null}
+    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenCharacters}>Characters</button>` : null}
+    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenProjectSettings}>Project Settings</button>` : null}
     <${ThemeToggle} />
-    <button class="btn" onClick=${onOpenSettings}>设置</button>
+    <button class="btn" onClick=${onOpenSettings}>Settings</button>
   </div>`;
 }
 
@@ -82,7 +82,7 @@ function App() {
       .catch((err) => toast(err.message, 'bad'));
   }, []);
 
-  // 任务队列：一条 SSE 连全站共用（切页面、切项目都不断）
+  // Task queue: one SSE connection shared site-wide (survives page and project switches)
   useEffect(() => {
     connectTasks();
   }, []);

@@ -1,15 +1,15 @@
-# CLI 参考
+# CLI Reference
 
-入口：`node scripts/manga.mjs <命令> [参数]`。所有命令支持 `--json`，失败时退出码非零。
+Entry point: `node scripts/manga.mjs <command> [args]`. All commands support `--json`; failures exit with a nonzero code.
 
-全局参数：
+Global arguments:
 
-| 参数 | 作用 |
+| Argument | Purpose |
 |---|---|
-| `--config <路径>` | 配置根，默认 `config/`（或环境变量 `MOSS_CONFIG`）；只管 `config.json` 与工作流，方言固定是仓库里的 `config/manga.mjs` |
-| `--dir <路径>` | 存档目录，默认 `config/archive`（或 `config.archive` / `MOSS_ARCHIVE`） |
-| `--project <slug>` | 项目；只有一个项目时可省略 |
-| `--json` | 输出结构化 JSON |
+| `--config <path>` | config root, defaults to `config/` (or the `MOSS_CONFIG` env var); only governs `config.json` and workflows; the dialect is always the repo's `config/manga.mjs` |
+| `--dir <path>` | archive directory, defaults to `config/archive` (or `config.archive` / `MOSS_ARCHIVE`) |
+| `--project <slug>` | project; can be omitted when there's only one project |
+| `--json` | output structured JSON |
 
 ---
 
@@ -40,39 +40,39 @@ manga doctor [--json] [--fresh] [--no-update]
 }
 ```
 
-`configured` 为 false 时看 `problems`，一条一条解决。`edit` 是修图工作流：没配就一直是 `{"name": ""}`，不算问题；配了但文件缺失或缺 `{{prompt}}`/`{{image}}` 才算问题。
+When `configured` is false, check `problems` and resolve them one by one. `edit` is the edit workflow: if it isn't configured it's always `{"name": ""}`, which isn't a problem; configured but with a missing file or missing `{{prompt}}`/`{{image}}` does count as a problem.
 
-`update` 是**只读**的版本自查：拉一次远端仓库的 `package.json`，只比 `version` 那一行，不跑 git、不碰工作区。人话就一行：
+`update` is a **read-only** version self-check: it fetches the remote repo's `package.json` once, compares only the `version` line, doesn't run git, and doesn't touch the workspace. In plain terms, one line:
 
-| 输出 | 意思 |
+| Output | Meaning |
 |---|---|
-| `版本：2.1.0 · 已是最新` | 没事 |
-| `版本：2.1.0 · ⚠ 当前有新版本（2.2.0）！推荐先询问用户是否更新到最新` | 有新版 |
-| `版本：2.1.0 · 更新：查不了（超时）` | 连不上，跳过，不算故障 |
+| `Version: 2.1.0 · Up to date` | Nothing to do |
+| `Version: 2.1.0 · ⚠ New version available (2.2.0)! Recommended: ask the user whether to update to the latest` | A newer version exists |
+| `Version: 2.1.0 · Update: unavailable (timeout)` | Can't connect; skip it, not a failure |
 
-`state`：`ok`（看 `hasUpdate`）／`offline`（连不上）／`http`（404、限流、返回不是 JSON）／`skipped`（加了 `--no-update`）。
-查不了不影响 `configured`，也不改退出码；结果缓存 30 分钟（查不了缓存 5 分钟），`--fresh` 强制重查。
-地址先走 gh-proxy 前缀、再兜底直连 GitHub，可以写一个或一组（`config set update.url=...`）。
-有新版时由人和 agent 决定要不要更新，流程见 `AGENTS.md`「8. 更新」；CLI 不会自己 pull。
+`state`: `ok` (check `hasUpdate`) / `offline` (can't connect) / `http` (404, rate limited, non-JSON response) / `skipped` (`--no-update` was used).
+Being unable to check doesn't affect `configured` or the exit code; results are cached for 30 minutes (failed checks for 5 minutes), and `--fresh` forces a recheck.
+The URL tries the gh-proxy prefix first, then falls back to direct GitHub; it can be one address or a list (`config set update.url=...`).
+When there's a new version, the human and the agent decide whether to update; see `AGENTS.md` "8. Updates"; the CLI won't pull by itself.
 
 ---
 
 ## init / config / workflow
 
 ```bash
-manga init [--comfy URL] [--ckpt 文件名] [--workflow 文件] [--archive 路径]
-manga config get [点号路径]
-manga config set 键=值 [键=值...]
-manga workflow path                    # 打印配置根与工作流目录
-manga workflow save <文件> [--name default.json] [--no-activate]
+manga init [--comfy URL] [--ckpt file] [--workflow file] [--archive path]
+manga config get [dotted.path]
+manga config set key=value [key=value...]
+manga workflow path                    # print the config root and workflow directory
+manga workflow save <file> [--name default.json] [--no-activate]
 manga workflow check [--name default.json]
 manga workflow list
 manga workflow show [--name default.json]
 ```
 
-`workflow save` 只做两件事：校验是 API 格式、复制到 `config/workflows/<name>`，然后报告占位符情况。**它不改你的文件**——`{{prompt}}` / `{{width}}` / `{{height}}` 这些由调用方（AI）读懂 JSON 后自己写进文件。保存后默认把它设为当前生图工作流；加 `--no-activate` 只存不切（导修图工作流时必须加）。
+`workflow save` only does two things: validates that it's in API format, copies it to `config/workflows/<name>`, then reports placeholder status. **It doesn't modify your file** — `{{prompt}}` / `{{width}}` / `{{height}}` etc. are read from the JSON by the caller (the AI) and written into the file by itself. After saving, it's set as the current render workflow by default; add `--no-activate` to save without switching (required when importing an edit workflow).
 
-`workflow check` 的输出：
+`workflow check` output:
 
 ```json
 {
@@ -80,110 +80,110 @@ manga workflow show [--name default.json]
   "nodeCount": 7,
   "params": [{ "name": "prompt", "count": 1, "type": "string" }, { "name": "width", "count": 1, "type": "number" }],
   "missing": ["height"],
-  "warnings": ["没有 {{height}}：尺寸由工作流写死，改不了画布"]
+  "warnings": ["No {{height}}: the size is hard-coded in the workflow, so the canvas can't be changed"]
 }
 ```
 
-`ok: false` 不阻止保存，但 `doctor` 会把它列为问题。带 `{{image}}` 的工作流会被认作**修图工作流**，只要求 `{{prompt}}` + `{{image}}`（尺寸、步数、模型都在工作流里），`missing` 也只列这两个。
+`ok: false` doesn't block saving, but `doctor` lists it as a problem. A workflow containing `{{image}}` is recognized as an **edit workflow**; it only requires `{{prompt}}` + `{{image}}` (size, steps, and model are all in the workflow), and `missing` lists only those two.
 
-`config set` 的值会先尝试当 JSON 解析，所以 `editable.layout=true` 是布尔、`defaults.steps=30` 是数字。
+`config set` values are first tried as JSON, so `editable.layout=true` is a boolean and `defaults.steps=30` is a number.
 
-常用键：
+Common keys:
 
-| 键 | 含义 |
+| Key | Meaning |
 |---|---|
-| `archive` | 存档路径（留空 = `config/archive`） |
-| `comfy.url` | ComfyUI 地址 |
-| `comfy.timeoutMs` | 单张超时 |
-| `defaults.ckpt` | 检查点文件名（只有工作流里写了 `{{ckpt}}` 才需要） |
-| `defaults.steps` `defaults.cfg` `defaults.sampler` `defaults.scheduler` | 出图参数 |
-| `defaults.negative` | 负面提示词 |
-| `defaults.lora` | 默认 LoRA，形如 `<lora:名字:0.7>` |
-| `workflow.name` | 当前生图工作流文件名 |
-| `edit.name` | 修图工作流文件名（留空 = 不修图，网页不显示修图按钮） |
-| `editable.layout` `editable.text` `editable.bubbleType` `editable.style` | Agent 能不能改这些 |
-| `editable.params.seed` 等 | Agent 能不能改这些参数 |
+| `archive` | archive path (empty = `config/archive`) |
+| `comfy.url` | ComfyUI address |
+| `comfy.timeoutMs` | per-image timeout |
+| `defaults.ckpt` | checkpoint filename (only needed if the workflow contains `{{ckpt}}`) |
+| `defaults.steps` `defaults.cfg` `defaults.sampler` `defaults.scheduler` | render parameters |
+| `defaults.negative` | negative prompt |
+| `defaults.lora` | default LoRA, shaped like `<lora:NAME:0.7>` |
+| `workflow.name` | current render workflow filename |
+| `edit.name` | edit workflow filename (empty = no editing; the web UI hides the edit button) |
+| `editable.layout` `editable.text` `editable.bubbleType` `editable.style` | whether the Agent may change these |
+| `editable.params.seed` etc. | whether the Agent may change these parameters |
 
 ---
 
 ## project
 
 ```bash
-manga project new --name "雨中的便利店" [--canvas 768x1280]
+manga project new --name "Convenience Store in the Rain" [--canvas 768x1280]
 manga project list
 manga project show [--project slug]
 manga project delete [--project slug]
 ```
 
-`project new` 返回 slug（ASCII，用于后续所有命令）。中文名只作显示。
+`project new` returns the slug (ASCII, used by all later commands). The Chinese name is for display only.
 
 ---
 
 ## character
 
-角色的外貌只写一次，存在 `project.json` 的 `characters` 里；页面上用 `{"type":"character","ref":"<id>","variant":"<变种>"}` 引用。
+A character's appearance is written only once, stored in `project.json`'s `characters`; on pages it's referenced with `{"type":"character","ref":"<id>","variant":"<variant>"}`.
 
-一个角色 = **基础外貌**（脸、发型、肤色、体型基准）+ **任意多个变种**（年龄阶段、服装、裸体、道具）。
-换装换状态就加变种，不要新建角色。
+One character = **base appearance** (face, hairstyle, skin tone, body baseline) + **any number of variants** (age stages, clothing, nudity, props).
+Add a variant when changing outfit or state; don't create a new character.
 
 ```bash
 manga character list [--project slug]
-manga character add --id reina --name Reina --look "18, long straight black hair" [--note "主角"]
-manga character set --id reina --look "18, long straight black hair, glasses"   # 改基础外貌
+manga character add --id reina --name Reina --look "18, long straight black hair" [--note "Protagonist"]
+manga character set --id reina --look "18, long straight black hair, glasses"   # change the base appearance
 manga character remove --id reina
 
 manga character variant list --id reina
-manga character variant set --id reina --variant 15_nude --name "NUDE 15" [--note "15 岁、裸体"] --look "15 years old, completely naked"
+manga character variant set --id reina --variant 15_nude --name "NUDE 15" [--note "15 years old, naked"] --look "15 years old, completely naked"
 manga character variant remove --id reina --variant 15_nude
 ```
 
-- `--id` / `--variant` 只允许 ASCII，页面上用它们（网页里自动生成，不用手填）
-- `--look` 是英文；**不要写汉字名**，汉字会被模型画到画面上
-- `--note` 是中文备注，只给人看，不进提示词
-- 变种的 `--look` 是**差分**，拼在基础外貌后面；`--name` 是进提示词的英文短标，角色表显示成 `Reina (NUDE 15)`
-- 变种顺序 = 默认值顺序，**第一个是默认变种**
-- 角色格里的文案由你自己写在 `desc` 里；summary 末尾会自动追加 `CHARACTERS IN THIS PAGE:`，外貌只在那里面出现一次
-- `character list` 输出四列：`id` / 名字（进提示词）/ 中文备注 / 英文外貌，变种缩进列在所属角色下面；`variant list` 同理
-- 改基础外貌（`set`）不传 `--name` 时保留原来的名字，不会被打回 `id`
+- `--id` / `--variant` allow ASCII only; pages use them (auto-generated in the web UI, no need to fill in by hand)
+- `--look` is in English; **don't write kanji names** — the model will draw kanji into the image
+- `--note` is a Chinese note, for humans only, not included in the prompt
+- A variant's `--look` is a **delta**, appended after the base appearance; `--name` is the short English tag that goes into the prompt; the Characters list displays it as `Reina (NUDE 15)`
+- Variant order = default order, **the first is the default variant**
+- The copy in a character panel is written by you in `desc`; the summary automatically appends `CHARACTERS IN THIS PAGE:` at the end, and appearances appear only once inside it
+- `character list` outputs four columns: `id` / name (in prompt) / Chinese note / English appearance; variants are indented under their parent character; `variant list` works the same way
+- Changing the base appearance (`set`) without `--name` keeps the original name; it won't be reverted to `id`
 
-页面上用 `page add-character` 加人（也可以走网页里的「本页角色」勾选）：
+Add people to a page with `page add-character` (or check "Characters on This Page" in the web UI):
 
 ```bash
 manga page add-character --page 12 --ref shion [--variant 15_nude] [--bbox 40,900,300,1240] [--desc "CHARACTER TWO - HIKARI (NUDE 15), inside PANEL ONE only, kneeling"]
 ```
 
-- 一次只加一个；同一角色同一页可以加多次（远景 + 特写）
-- 不写 `--variant` 而角色有变种时，自动用第一个，并在回执里说明
-- `--desc` 是这一格的完整画面（编号 + 名字 + 位置 + 姿势），不写就不出图
-- 只有这一个镜头特殊（受伤、湿发、换了临时造型）→ 别建变种，在网页里把这一格的「角色信息位置」选成 `当前 Item`（或 `两者都加`），外貌会自动拼进这一格，`desc` 只写姿势和这份特例
+- One at a time; the same character can be added multiple times on the same page (long shot + close-up)
+- If `--variant` is omitted and the character has variants, the first is used automatically and noted in the receipt
+- `--desc` is the complete picture for this panel (number + name + position + pose); without it, nothing is rendered
+- Only this one shot is special (injury, wet hair, a temporary look) → don't create a variant; in the web UI set this panel's "Character info placement" to `Current Item` (or `Both`), and the appearance is appended into this panel automatically, with `desc` writing only the pose and this exception
 
 ---
 
 ## page
 
 ```bash
-manga page new [--title 标题] [--blank]   # 默认给一个整页框
+manga page new [--title title] [--blank]   # creates one full-page box by default
 manga page list
 manga page show --page 3 [--summary]
 manga page set  --page 3 --file patch.json
-manga page set  --page 3 --patch '{"title":"车厢"}'
-manga page set  --page 3 --file patch.json    # items 按 id 合并
+manga page set  --page 3 --patch '{"title":"Train car"}'
+manga page set  --page 3 --file patch.json    # items merged by id
 manga page delete --page 3
 ```
 
-`--page` 接受页码（`3`）或页面 id（`p03`）。
+`--page` accepts a page number (`3`) or a page id (`p03`).
 
-`--summary` 输出紧凑大纲（每格一行），不带 `--summary` 输出完整 JSON。**给 AI 看用 `--summary`**，省上下文。
+`--summary` outputs a compact outline (one line per panel); without `--summary`, the full JSON is output. **Use `--summary` for AI consumption** to save context.
 
-补丁规则：
+Patch rules:
 
-- `items` 里**带 `id` 的条目按 id 覆盖**，同 id 不会被复制；不带 `id` 的新增
-- `removeItems: ["pn_a", …]` 按 id 删除
-- 其余页面级字段直接覆盖（`id` 和 `rev` 不会变）
-- 越权改动会报 `scope` 错误（能不能改由 `config.editable.*` 决定）：
+- In `items`, **entries with an `id` overwrite by id**, so the same id won't be duplicated; entries without an `id` are added
+- `removeItems: ["pn_a", …]` deletes by id
+- Other page-level fields are overwritten directly (`id` and `rev` don't change)
+- Out-of-scope changes produce a `scope` error (what may be changed is decided by `config.editable.*`):
 
 ```json
-{ "ok": false, "code": "scope", "error": "这些改动超出了允许范围（版面）：~ 格 pn_a 位置 ..." }
+{ "ok": false, "code": "scope", "error": "These changes are outside the allowed scope (layout): ~ panel pn_a position ..." }
 ```
 
 ---
@@ -194,7 +194,7 @@ manga page delete --page 3
 manga compile --page 3 [--json]
 ```
 
-输出 `json`（发给 ComfyUI 的单行 Moss JSON）、`warnings`、`stats`。不落盘。
+Outputs `json` (the single-line Moss JSON sent to ComfyUI), `warnings`, and `stats`. Doesn't write to disk.
 
 ---
 
@@ -215,25 +215,24 @@ manga render --page 3 [--seed 123] [--steps 20] [--cfg 5] [--dry-run] [--json]
 }
 ```
 
-- `--dry-run` 只返回「会发给 ComfyUI 的完整图」，不提交。
-- 失败时 `{ "ok": false, "code": "render", "error": "..." }`。
-- 同一页连续渲染会各存一版历史，不覆盖。
-- 开着预览网页时，CLI 会**在开跑前先播报**（POST /api/tasks/external），所以网页浮窗里**一开始就能看到「生成中…」**（标「外部」），出完自动变「完成 · vXXX」并刷新对应页面。
-  播报是尽力而为：服务器没开、端口不通都只是静默跳过，**不影响出图**。
+- `--dry-run` only returns the complete payload that would be sent to ComfyUI; it doesn't submit.
+- On failure: `{ "ok": false, "code": "render", "error": "..." }`.
+- Consecutive renders of the same page each save a history version; no overwrite.
+- With the preview web UI open, the CLI **announces before starting** (POST /api/tasks/external), so the UI's task float shows "Generating…" (marked "external") from the beginning; once done it automatically changes to "Done · vXXX" and refreshes the corresponding page.
+  The announcement is best-effort: if the server isn't running or the port is unreachable, it silently skips, **without affecting the render**.
 
 ---
 
 ## edit
 
-用编辑模型改**已经出好的图**：拿这一页的渲染图当参考图，一句中文指令，结果存成新版本。
+Use the edit model to modify **an already rendered image**: take this page's rendered image as the reference, give a one-line instruction, and save the result as a new version.
 
 ```bash
-manga edit --page 5 --prompt "把左上角气泡的尾巴删掉" [--dry-run] [--json]
-manga edit --page 5 --prompt "把框里的气泡改成浅蓝色" --overlay marks.png --marks @marks.json
+manga edit --page 5 --prompt "Delete the tail of the top-left speech bubble" [--dry-run] [--json]
+manga edit --page 5 --prompt "Change the bubble in the box to light blue" --overlay marks.png --marks @marks.json
 ```
 
-网页里点「修图」会打开弹窗：上面选方框 / 圆圈 / 画笔，调粗细和颜色，在图上圈出要改的地方（可撤回），
-下面写指令。不圈 = 整页都能改；圈了就把标记画进参考图，靠提示词约束模型只改那块。
+In the web UI, clicking "Edit" opens a dialog: pick rectangle / circle / brush at the top, adjust thickness and color, circle the areas to change on the image (undoable), and write the instruction below. With no circles, the whole page can be changed; circling draws the marks into the reference image and relies on the prompt to constrain the model to only change that area.
 
 ```json
 {
@@ -241,25 +240,25 @@ manga edit --page 5 --prompt "把框里的气泡改成浅蓝色" --overlay marks
   "image": "/media/rainy-konbini/<sha>.png",
   "file": "<sha>.png",
   "base": "v024",
-  "prompt": "在这张漫画里把左上角气泡的尾巴删掉。没提到的部分保持原样：…",
+  "prompt": "In this manga page, delete the tail of the top-left speech bubble. Leave everything not mentioned unchanged: …",
   "ms": 32400,
   "version": { "id": "v074", "kind": "edit", "base": "v024" }
 }
 ```
 
-- 前提：`config.edit.name` 指向一份编辑工作流（见 `WORKFLOW.md` 的「修图工作流」，占位符由 `workflow check` 检查）；缺占位符时 `edit` 会直接拒绝，不是提醒。
-- 只做**不改大布局**的修改：气泡尾巴、多余的手指、糊掉的台词、删掉画面里某个物体、整页转黑白。改机位、换人、改分镜属于重新 `render`。
-- **多个改动写进同一句**：分两次修等于第二次拿改过的图再改，版式和画质会越修越偏。
-- **参考图是「当前采用的版本」**：渲染版、修图版都行。尽量从渲染版开始，连续在修图版上编辑会让版式和画质慢慢偏移。
-- `--overlay <png>`：直接用一张画好标记的整页图当参考图（网页弹窗就是这么提交的），涂鸦图会一起存进存档。
-- `--marks`：标记清单，如 `'[{"tool":"rect","color":"red"}]'`（`tool` = `rect`/`ellipse`/`brush`，`color` = `config/manga.mjs` 里 `EDIT.swatches` 的 `value`）。
-  Windows 下引号容易被吃掉，写成 `--marks @marks.json` 从文件读。
-- `--dry-run` 打印最终整句提示词和填好的图，不提交。
-- 失败时 `{ "ok": false, "code": "edit", "error": "..." }`。
+- Prerequisite: `config.edit.name` points to an edit workflow (see WORKFLOW.md's "Edit workflow"; placeholders are checked by `workflow check`). If placeholders are missing, `edit` refuses outright rather than just warning.
+- Only make changes **that don't alter the overall layout**: speech-bubble tails, extra fingers, garbled dialogue, removing an object from the image, converting the whole page to black and white. Changing the camera, the person, or the storyboard means re-`render`ing.
+- **Put multiple changes in one sentence**: editing twice means the second pass edits the already-edited image, so layout and quality drift further.
+- **The reference image is "the currently adopted version"**: either a render or an edit works. Prefer starting from a render; consecutive edits on edit versions make layout and quality drift slowly.
+- `--overlay <png>`: use a marked-up full-page image directly as the reference (this is how the web UI dialog submits it); the markup image is saved into the archive too.
+- `--marks`: the mark list, e.g. `'[{"tool":"rect","color":"red"}]'` (`tool` = `rect`/`ellipse`/`brush`, `color` = a `value` from `EDIT.swatches` in `config/manga.mjs`).
+  On Windows, quotes often get eaten, so use `--marks @marks.json` to read from a file.
+- `--dry-run` prints the final full prompt and the filled-in image, without submitting.
+- On failure: `{ "ok": false, "code": "edit", "error": "..." }`.
 
 ---
 
-## changes / ack（人类用，Agent 不用）
+## changes / ack (for humans, not the Agent)
 
 ```bash
 manga changes [--since 12] [--json]
@@ -275,16 +274,16 @@ manga ack
       "project": "rainy-konbini", "page": "p01", "index": 1, "rev": 15, "warnings": 2,
       "ops": [
         { "op": "bbox", "target": "panel", "id": "pn_a", "from": [8,8,760,400], "to": [8,8,760,424] },
-        { "op": "text", "target": "bubble", "id": "bb_c", "from": "旧台词", "to": "新台词" }
+        { "op": "text", "target": "bubble", "id": "bb_c", "from": "old dialogue", "to": "new dialogue" }
       ]
     }
   ]
 }
 ```
 
-**Agent 不要用这两个命令**：直接读 `data/projects/<slug>/pages/pNN.json` 即可，源文件信息量更大。这两个是给网页端「变更」页签用的。`--since` 不传就用上次 `ack` 的位置。`op` 取值：`create` `add` `remove` `bbox` `text` `field` `page`。
+**The Agent shouldn't use these two commands**: just read `data/projects/<slug>/pages/pNN.json` directly; the source file has more information. These two are for the web UI's "Changes" tab. If `--since` is omitted, the position of the last `ack` is used. `op` values: `create` `add` `remove` `bbox` `text` `field` `page`.
 
-网页端看完「变更」页签会自己 ack；Agent 不需要这套流程。
+The web UI acks automatically after viewing the "Changes" tab; the Agent doesn't need this flow.
 
 ---
 
@@ -296,33 +295,30 @@ manga stop
 manga open [--port 5123]
 ```
 
-`serve` 是后台进程（pid 写在 `data/server.pid`），不占前台，**幂等**：已经在跑时不会再起一个，
-只回报地址（`预览服务已经在跑：http://127.0.0.1:5123`）。所以「检查有没有启动」不需要别的命令，直接跑 `serve` 就行。
+`serve` is a background process (pid written to `data/server.pid`), doesn't occupy the foreground, and is **idempotent**: if it's already running, it won't start another one; it just reports the address (`Preview server is already running: http://127.0.0.1:5123`). So "checking whether it started" needs no other command — just run `serve`.
 
-`open` 只是把浏览器打开到该地址，不启动服务。`stop` 按端口找进程，`start.bat`、`serve` 起的都能关。
+`open` only opens a browser to that address; it doesn't start the server. `stop` finds the process by port; it can stop ones started by `start.bat` or `serve`.
 
-服务器自己还会写 `data/server.json`（`{ url, port, pid }`）：CLI 出图时靠它找到预览服务并播报进度
-（`MOSS_SERVER` 环境变量可以覆盖地址）。排查时可以 `MOSS_NO_WATCH=1 node server.mjs` 关掉文件监听——
-此时网页只靠「任务事件 + 5 秒轮询」刷新。
+The server also writes `data/server.json` (`{ url, port, pid }`): the CLI uses it to find the preview server and report progress while rendering (`MOSS_SERVER` env var can override the address). For troubleshooting, `MOSS_NO_WATCH=1 node server.mjs` turns off file watching — then the web UI refreshes only via "task events + 5-second polling".
 
-默认端口 5123，占用时换 `--port`。地址固定是 `http://127.0.0.1:<port>`。
+Default port is 5123; use `--port` if it's occupied. The address is always `http://127.0.0.1:<port>`.
 
 ---
 
-## 退出码
+## Exit codes
 
-| 码 | 含义 |
+| Code | Meaning |
 |---|---|
-| 0 | 成功 |
-| 1 | 业务错误（看 `error`） |
-| 2 | 命令不存在（打印帮助） |
+| 0 | Success |
+| 1 | Business error (see `error`) |
+| 2 | Command not found (prints help) |
 
-## 自定义占位符（任意）
+## Custom placeholders (any)
 
-工作流里的 `{{名字}}` 是**任意**的，没有白名单。除了内置那批（prompt/width/height/seed/image/steps/cfg/sampler/scheduler/ckpt/negative/denoise/lora_name/lora_strength/batch_size），你自己加的键会从 `config.params` 取值：
+`{{name}}` in workflows is **arbitrary**; there's no whitelist. Besides the built-ins (prompt/width/height/seed/image/steps/cfg/sampler/scheduler/ckpt/negative/denoise/lora_name/lora_strength/batch_size), keys you add yourself take their values from `config.params`:
 
 ```bash
 manga config set 'params.lora_data=<lora:moss\xxx:0.8>'
 ```
 
-渲染时把它填进工作流。没配值又用了占位符，才会报「未提供的占位符」。
+At render time it's filled into the workflow. Only if no value is configured and the placeholder is used will you get "unprovided placeholder".

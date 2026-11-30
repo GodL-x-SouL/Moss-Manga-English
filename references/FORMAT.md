@@ -1,27 +1,27 @@
-# 存档格式
+# Archive Format
 
-**这份文档只讲「文件长什么样」**：目录、每个文件的字段、字段能填哪些值、坐标与尺寸规则。
-「怎么写才画得对」不在这里——那是 `TECHNIQUES.md` 的事，成人向见 `R18-MANGA.md`。
+**This document only covers "what the files look like"**: the directory, the fields of each file, the values each field can take, and the coordinate/size rules.
+"How to write things so they draw correctly" isn't here — that's `TECHNIQUES.md`'s job; for adult content see `R18-MANGA.md`.
 
-配置和存档是两棵树：配置（含工作流）在配置根，存档只放项目数据。
+Configuration and archives are two separate trees: configuration (including workflows) lives at the config root; the archive holds only project data.
 
 ```
-config  默认 config/（MOSS_CONFIG 可覆盖）
-├── config.json                 # ComfyUI 地址、当前工作流、出图参数
-├── manga.mjs                   # 漫画方言：词表、字段、类型、句式
-└── workflows/                  # ComfyUI 工作流（全局，跟存档无关）
+config  defaults to config/ (MOSS_CONFIG can override)
+├── config.json                 # ComfyUI address, current workflow, render parameters
+├── manga.mjs                   # manga dialect: vocabularies, fields, types, sentence templates
+└── workflows/                  # ComfyUI workflows (global, unrelated to the archive)
 
-data    默认 config/archive（config.archive 或 --dir 可改）
+data    defaults to config/archive (config.archive or --dir can change it)
 ├── state.json  journal.jsonl
 └── projects/<slug>/
-    ├── project.json            # 项目 + 人物设定 + 页序
-    ├── pages/p01.json          # 一页一个文件
-    ├── versions.json           # 渲染历史
-    ├── versions/<id>.json      # 该次渲染喂进去的 Moss JSON（只读）
+    ├── project.json            # Project + character settings + page order
+    ├── pages/p01.json          # one file per page
+    ├── versions.json           # render history
+    ├── versions/<id>.json      # the Moss JSON fed into that render (read-only)
     └── images/<sha256>.png
 ```
 
-MOSS 原生格式的完整字段白名单、`canvas` / `tags` / `palette` 用法见 `references/MOSSS_LAYOUT.md`。
+For the complete whitelist of fields in the native MOSS format, and how `canvas` / `tags` / `palette` are used, see `references/MOSSS_LAYOUT.md`.
 
 ---
 
@@ -30,57 +30,57 @@ MOSS 原生格式的完整字段白名单、`canvas` / `tags` / `palette` 用法
 ```jsonc
 {
     "id": "proj-muct8m",
-    "slug": "proj-muct8m",        // 目录名，ASCII
-    "name": "推しが、家にいる",     // 只作显示
-    "size": "page",               // 画布档位：page | page-hd | square | wide
-    "canvas": [896, 1152],        // 实际像素，16 的倍数；新页继承它
+    "slug": "proj-muct8m",        // directory name, ASCII
+    "name": "My Favorite Idol Is at Home",  // display only
+    "size": "page",               // canvas preset: page | page-hd | square | wide
+    "canvas": [896, 1152],        // actual pixels, multiple of 16; inherited by new pages
     "defaults": { "style": "mono", "vertical": true },
-    "characters": [               // 角色表：一个角色 = 基础外貌 + 任意多个变种
+    "characters": [               // Characters list: one character = base appearance + any number of variants
         {
             "id": "mio",
             "name": "CHARACTER ONE - MIO",
-            "note": "母亲",        // 中文备注，只给人看
+            "note": "Mother",     // note for humans only
             "look": "40 years old, 1girl, long straight black brown hair, pale skin",
             "variants": [
-                { "id": "home", "name": "HOME", "note": "在家", "look": "a beige cardigan over a white blouse, a long skirt" }
+                { "id": "home", "name": "HOME", "note": "At home", "look": "a beige cardigan over a white blouse, a long skirt" }
             ]
         }
     ],
-    "pages": ["p01", "p02"],      // 页序，决定 page list 的顺序
+    "pages": ["p01", "p02"],      // page order; determines the order of page list
     "createdAt": "2026-10-24T20:18:24.646Z",
 }
 ```
 
-### characters[]（角色表）
+### characters[] (Characters)
 
-**一个角色只建一次**：`look` 写永远不变的东西，会变的（年龄阶段、服装、裸体、道具）写进 `variants`。
+**Create each character only once**: put the permanently unchanging traits in `look`; put whatever changes (age stages, clothing, nudity, props) into `variants`.
 
-| 字段 | 值 |
+| Field | Value |
 | --- | --- |
-| `id` | ASCII，页面里用 `ref` 引用它。网页里新建时自动生成，不用手填 |
-| `name` | **必须写成 `CHARACTER ONE - MIO`**：`角色 N - 名字`，编译器靠这个格式把它拼进 summary 的角色表 |
-| `look` | 基础外貌（脸、五官、发型、肤色、体型基准）。**不要写汉字名**——汉字会被模型当成要渲染的字画到画面上 |
-| `note` | 中文备注，**只给人看**，不进提示词。写「主角 / 她妈妈 / 15 岁回忆里的样子」这种一眼能认的话 |
-| `variants` | 变种数组，可省略。`[{ id, name, look, note }]`：`look` 是**差分**，会拼在基础 `look` 后面；`name` 是进提示词的英文短标（`NUDE 15`），角色表里显示成 `CHARACTER TWO - HIKARI (NUDE 15)` |
+| `id` | ASCII; pages reference it with `ref`. Auto-generated when created in the web UI, no need to fill in by hand |
+| `name` | **Must be written as `CHARACTER ONE - MIO`**: `CHARACTER N - NAME`; the compiler relies on this format to assemble the Characters block in the summary |
+| `look` | Base appearance (face, features, hairstyle, skin tone, body baseline). **Do not write kanji names** — the model will treat kanji as text to be drawn into the image |
+| `note` | Note for humans only; not included in the prompt. Write something instantly recognizable, e.g. "protagonist / her mother / how she looked at 15" |
+| `variants` | Array of variants, optional. `[{ id, name, look, note }]`: `look` is a **delta**, appended after the base `look`; `name` is the short English tag that goes into the prompt (`NUDE 15`), displayed in the Characters list as `CHARACTER TWO - HIKARI (NUDE 15)` |
 
 ```jsonc
 {
     "id": "hikari",
     "name": "CHARACTER TWO - HIKARI",
-    "note": "光莉，主角",
+    "note": "Hikari, protagonist",
     "look": "1girl, long straight dark chestnut hair down to her waist, blunt bangs …, pale skin",
     "variants": [
-        { "id": "15_nude", "name": "NUDE 15", "note": "15 岁、裸体", "look": "15 years old, slim, medium breasts, completely naked" },
-        { "id": "15_sailor", "name": "SAILOR 15", "note": "15 岁、校服", "look": "15 years old, slim, medium breasts, a white sailor uniform" }
+        { "id": "15_nude", "name": "NUDE 15", "note": "15 years old, naked", "look": "15 years old, slim, medium breasts, completely naked" },
+        { "id": "15_sailor", "name": "SAILOR 15", "note": "15 years old, school uniform", "look": "15 years old, slim, medium breasts, a white sailor uniform" }
     ]
 }
 ```
 
-- 变种 `id` 规则同角色 `id`；同一角色内不许重复；**没有 `look` 的变种会被丢掉**
-- 变种顺序 = 界面里的顺序，**第一个是默认值**（勾选角色、`page add-character` 不写 `--variant` 时用它）
-- 年龄也是可变的：13 / 15 / 18 岁写成三个变种，不要建三个角色
+- Variant `id` follows the same rules as character `id`; no duplicates within one character; **variants without a `look` are discarded**
+- Variant order = order in the UI, **the first is the default** (used when checking a character, or when `page add-character` omits `--variant`)
+- Age is also variable: 13 / 15 / 18 should be three variants, not three characters
 
-改角色表用 CLI 或网页顶栏「角色表」，别手改 `project.json`：
+Edit the Characters list with the CLI or the "Characters" item in the web UI's top bar; don't edit `project.json` by hand:
 
 ```bash
 node manga.mjs character add --id mio --name "CHARACTER ONE - MIO" --look "24, long silver-grey hair"
@@ -93,65 +93,65 @@ node manga.mjs character list
 
 ## 2. page.json
 
-页面只有一个数组 `items`：所有元素放一起，用 `type` 区分。
+A page has only one array, `items`: all elements are placed together and distinguished by `type`.
 
 ```jsonc
 {
     "id": "p01",
     "index": 1,
-    "title": "车厢",
+    "title": "Train car",
     "rev": 7,
-    "version": 2,          // 存档格式版本，v2 起「画面描述」叫 desc
-    "size": [768, 1280],   // 本页画布，16 的倍数
+    "version": 2,          // archive format version; from v2 the visual description is called desc
+    "size": [768, 1280],   // this page's canvas, multiple of 16
     "style": "mono",       // mono | color | sketch | real | 3d
-    "vertical": true,      // 全局竖排；单条 bubble 可用自己的 vertical 覆盖
-    "scene": "",           // 整页场景与版式，写法见 TECHNIQUES「页面提示词的结构」
-    "note": "",            // 整页备注，只给人看，不进 summary（和 item 的 note 一个意思）
-    "summaryMeta": [],     // summary.meta，留空 = 用画风自带的
-    "summaryCaption": "",  // ⚠️ 整段覆盖，填了格数/文字锁/角色表全部失效。留空
+    "vertical": true,      // global vertical text; individual bubbles can override with their own vertical
+    "scene": "",           // whole-page scene and layout; see TECHNIQUES "Structure of the page prompt"
+    "note": "",            // whole-page note, for humans only, not in the summary (same meaning as an item's note)
+    "summaryMeta": [],     // summary.meta; empty = use the art style's built-in values
+    "summaryCaption": "",  // ⚠️ replaces the whole caption; if set, panel count/text locks/Characters list are all disabled. Leave empty
     "items": [],
 }
 ```
 
-### 2.1 页面字段
+### 2.1 Page fields
 
-| 字段 | 类型 | 值 / 说明 |
+| Field | Type | Value / description |
 | --- | --- | --- |
-| `style` | enum | `mono` 黑白网点、`color` 彩色、`sketch` 线稿、`real` 真实、`3d` 3D。整页总基调，写在 summary 开头 |
-| `vertical` | bool | 全局文字竖排，默认 `true` |
-| `scene` | longtext | 整页场景 + 版式。**这是剧情和构图唯一的入口**，格式见 TECHNIQUES |
-| `note` | longtext | 整页备注，**只给人看，不进提示词**（和 item 的 note 一样） |
-| `summaryMeta` | tags | `summary.meta`，留空 = 用画风自带的 `meta` |
-| `summaryCaption` | longtext | **整段覆盖**。填了它，`scene`、格数、文字锁、角色表全都不进提示词。**保持空** |
+| `style` | enum | `mono` black-and-white screentone, `color` color, `sketch` line art, `real` realistic, `3d` 3D. Overall tone of the page, written at the start of the summary |
+| `vertical` | bool | global vertical text, defaults to `true` |
+| `scene` | longtext | whole-page scene + layout. **The only entry point for story and composition**; format see TECHNIQUES |
+| `note` | longtext | whole-page note, **for humans only, not in the prompt** (same as an item's note) |
+| `summaryMeta` | tags | `summary.meta`; empty = use the art style's built-in `meta` |
+| `summaryCaption` | longtext | **Replaces the whole caption**. If set, `scene`, panel count, text locks, and the Characters list are all left out of the prompt. **Keep it empty** |
 
-### 2.2 items 一览
+### 2.2 items overview
 
-| `type` | 是什么 | 专有字段 |
+| `type` | What it is | Specific fields |
 | --- | --- | --- |
-| `panel` | 一个分格 | `bbox` `desc` `shape` `frame` `camera` |
-| `character` | 一个指定位置的人物 | `bbox` `ref` `variant` `desc` `castAt` |
-| `bubble` | 一条文字 | `bbox` `text` `kind` `desc` `vertical` |
-| `native` | 原生 Moss item，绕过语义层 | `bbox` `label` `text` `caption` |
+| `panel` | a panel | `bbox` `desc` `shape` `frame` `camera` |
+| `character` | a character placed at a specific position | `bbox` `ref` `variant` `desc` `castAt` |
+| `bubble` | a piece of text | `bbox` `text` `kind` `desc` `vertical` |
+| `native` | a native Moss item, bypassing the semantic layer | `bbox` `label` `text` `caption` |
 
-四条共用的字段：
+Four fields shared by all:
 
-| 字段 | 作用 |
+| Field | Purpose |
 | --- | --- |
-| `note` | 备注，**写中文**，只给人看，**不进提示词**（画布上优先显示它） |
-| `caption` | **整段覆盖**：留空就按类型自动拼，填了就只用这段，其余字段不再进提示词 |
-| `tags` | 透传进 Moss JSON，也当分类用 |
-| `palette` | 透传进 Moss JSON，`#RRGGBB` 数组 |
+| `note` | Note, **write it in Chinese**, for humans only, **not in the prompt** (shown first on the canvas) |
+| `caption` | **Replaces the whole caption**: if left empty it's assembled automatically by type; if filled, only this text is used and the other fields no longer enter the prompt |
+| `tags` | Passed through into the Moss JSON, also used for classification |
+| `palette` | Passed through into the Moss JSON, an array of `#RRGGBB` values |
 
-`id` 稳定：改内容不要换 `id`，否则 journal 会记成「删了又加」。
+`id` is stable: don't change `id` when editing content, otherwise the journal records it as "removed and added again".
 
-### 2.3 一个最小的页面
+### 2.3 A minimal page
 
 ```jsonc
 {
     "type": "panel", "id": "pn_a", "bbox": [8, 8, 760, 424],
     "shape": "rect", "frame": "border", "camera": "wide",
     "desc": "PANEL ONE, top band across the full width — a crowded platform, grey silhouettes",
-    "note": "第一格：交代站台和人群",
+    "note": "Panel one: establish the platform and the crowd",
 }
 ```
 
@@ -159,185 +159,185 @@ node manga.mjs character list
 
 ## 3. panel
 
-| 字段 | 值 |
+| Field | Value |
 | --- | --- |
-| `bbox` | `[x1,y1,x2,y2]`，左上原点、绝对像素、整数 |
-| `shape` | `rect` 矩形 / `slant-top` 斜切上边 / `slant-side` 斜切侧边 / `bleed-top` `bleed-bottom` `bleed-left` `bleed-right` 出血 / `bleed-all` 满版 / `circle` 圆形 |
-| `frame` | `border` 描边（默认）/ `none` 无边 / `thick` 粗边。**出血形状自动丢掉边框**，写了也没用 |
-| `camera` | `eye` 平视 / `high` 俯视 / `low` 仰视 / `wide` 全景 / `medium` 中景 / `close` 特写 / `xclose` 大特写 / `ots` 过肩 / `dutch` 荷兰角 |
-| `desc` | 必填。这一格**看得见什么**，开头自己写 `PANEL 编号` |
+| `bbox` | `[x1,y1,x2,y2]`, top-left origin, absolute pixels, integers |
+| `shape` | `rect` rectangle / `slant-top` slanted top edge / `slant-side` slanted side edge / `bleed-top` `bleed-bottom` `bleed-left` `bleed-right` bleed / `bleed-all` full-bleed / `circle` circle |
+| `frame` | `border` outline (default) / `none` no border / `thick` thick border. **Bleed shapes automatically drop their border**; specifying one has no effect |
+| `camera` | `eye` eye level / `high` high angle / `low` low angle / `wide` wide shot / `medium` medium shot / `close` close-up / `xclose` extreme close-up / `ots` over the shoulder / `dutch` Dutch angle |
+| `desc` | Required. **What is visible in this panel**, starting with your own `PANEL <number>` |
 
-编译产物 = 形状 + 边框 + 机位 + `desc` + 收尾约束，用逗号连起来。`shape`/`frame`/`camera`
-只是替你拼那句英文，具体措辞在 `config/manga.mjs`。
+Compiled result = shape + border + camera + `desc` + closing constraints, joined with commas. `shape`/`frame`/`camera`
+just help assemble that English sentence for you; the exact wording is in `config/manga.mjs`.
 
-**`desc` 的推荐写法**：
+**Recommended way to write `desc`**:
 
 ```
 PANEL ONE, the tall panel across the FULL WIDTH at the TOP — a dark study at night…
 PANEL TWO, the RIGHT panel of the middle row, to the RIGHT of PANEL THREE — close up of her face…
 ```
 
-- 编号写英文单词，**一页之内连续、不重复**
-- 编号后面接方位与横竖，最后才写画面
-- 编号怎么排、方位怎么描述、破框怎么写、两人同框怎么拆 → `TECHNIQUES.md`「编号与方位」
-- 特写格、双人框、并排格的对齐 → `TECHNIQUES.md`「多格页面的硬规则」和「排查」
+- Write the number as an English word, **consecutive and non-repeating within one page**
+- Follow the number with position and orientation; describe the image last
+- For numbering, describing positions, breaking the frame, two people in one panel → `TECHNIQUES.md` "Numbers and positions"
+- For alignment of close-up panels, two-person panels, side-by-side panels → `TECHNIQUES.md` "Hard rules for multi-panel pages" and "Troubleshooting"
 
-出血格（`bleed-*`）可以超出画布；其它形状超出只会被裁，并在 `compile` 时报警告。
+Bleed panels (`bleed-*`) may extend beyond the canvas; other shapes that exceed it are simply clipped and produce a warning during `compile`.
 
 ---
 
 ## 4. character
 
-| 字段 | 值 |
+| Field | Value |
 | --- | --- |
-| `bbox` | 同上 |
-| `ref` | 必填，项目 `characters[].id` |
-| `variant` | 选填，该项目角色的 `variants[].id`。选完角色再选变种，summary 里的外貌 = 基础 + 这个差分 |
-| `desc` | 必填，这一格的完整画面：`编号 + 名字 + 位置 + 姿势` |
-| `castAt` | `summary`（默认）/ `item` / `both`。`summary` = 外貌写进本页角色表，几格共用一份；`item` = 外貌直接拼进这一格的 caption，不占角色表；`both` = 两边都写一份 |
+| `bbox` | same as above |
+| `ref` | Required; a project `characters[].id` |
+| `variant` | Optional; a `variants[].id` of that project character. Once a character is chosen, choosing a variant makes the appearance in the summary = base + this delta |
+| `desc` | Required; the complete picture for this panel: `number + name + position + pose` |
+| `castAt` | `summary` (default) / `item` / `both`. `summary` = appearance goes into this page's Characters list, shared by several panels; `item` = appearance is appended directly to this panel's caption, not occupying the Characters list; `both` = written in both places |
 
-编译产物**就是 `desc` 原文**（补一个句号），再加收尾的画风约束。
-没有编号补全、没有位置推断、没有外貌注入——**除非**这一格把「角色信息位置」选成了 `当前 Item` 或 `两者都加`：那时外貌会拼在 `desc` 后面。
+Compiled result **is the verbatim `desc`** (plus a period), followed by the closing art-style constraints.
+No number completion, no position inference, no appearance injection — **unless** this panel sets "Character info placement" to `Current Item` or `Both`: then the appearance is appended after `desc`.
 
 ```jsonc
 { "type": "character", "id": "c1", "ref": "hikari", "variant": "15_nude", "bbox": [560, 900, 740, 1200],
   "desc": "CHARACTER TWO - HIKARI (NUDE 15), inside PANEL ONE only, filling the CENTRE of PANEL ONE, kneeling" }
 
-// 一次性特例：外貌拼进这一格，不占本页角色表
+// One-off exception: appearance is appended into this panel, not occupying the page's Characters list
 { "type": "character", "id": "c2", "ref": "mio", "variant": "home", "castAt": "item", "bbox": [80, 200, 420, 700],
   "desc": "CHARACTER THREE - MIO (HOME), inside PANEL ONE only, kneeling, badly bruised on one cheek" }
 // → caption = "CHARACTER THREE - MIO (HOME), inside PANEL ONE only, kneeling, badly bruised on one cheek.
 //              40 years old, 1girl, mature female, …, a beige cardigan over a white blouse, a long skirt."
 ```
 
-- **外貌不写在格子里**，只在角色表里。summary 末尾的 `CHARACTERS IN THIS PAGE` 会自动带上
-- 同一个角色一页出现两次 → 放两个 character 项，各自写 `inside PANEL ONE only`；两个项用了不同变种时，角色表会占两行、名字带变种标
-- 名字用罗马音；台词里叫名字用中文
-- 换装 / 裸体 / 长大或变小 → **建变种**，别新建角色
-- **一次性外貌**（只有这一个镜头特殊：受伤、湿发、临时造型）→ 把「角色信息位置」选成 `当前 Item`，外貌会拼进这一格，`desc` 里只写姿势和这份特例（「badly bruised on one cheek」）。拿不准模型会不会漏看时选 `两者都加`：格子自带一份，角色表也留一行。跟项目角色表完全无关的临时人物（路人、回忆里的人），拉 `native` + `label: "character"` 的框更省事
+- **Appearance is not written in the panel**, only in the Characters list. The `CHARACTERS IN THIS PAGE` block at the end of the summary picks it up automatically
+- If the same character appears twice on a page → add two character items, each writing `inside PANEL ONE only`; when the two items use different variants, the Characters list takes two rows with variant tags in the names
+- Use romaji for names; in dialogue, use Chinese when characters call each other by name
+- Change of outfit / nudity / growing up or becoming younger → **create a variant**, don't create a new character
+- **One-off appearance** (only this shot is special: injury, wet hair, a temporary look) → set "Character info placement" to `Current Item`; the appearance is appended into this panel, and `desc` only writes the pose and this exception ("badly bruised on one cheek"). If you're unsure whether the model will notice, choose `Both`: the panel has its own copy and the Characters list keeps a row. For temporary people entirely unrelated to the project's Characters list (passersby, people in flashbacks), it's easier to use a `native` box with `label: "character"`
 
 ---
 
 ## 5. bubble
 
-| 字段 | 值 |
+| Field | Value |
 | --- | --- |
-| `bbox` | 同上。气泡要做成**窄而高**，尺寸和字号见 `TECHNIQUES.md`「文字」 |
-| `kind` | 见下表，默认 `speech` |
-| `text` | 要渲染的字，原样。换行用 `\n` |
-| `desc` | **位置 + 说话人**，自己写 |
-| `vertical` | 不写就跟随页面 `vertical`；写 `true`/`false` 单独覆盖（不在表单里，手写页面才用） |
+| `bbox` | same as above. Bubbles should be **narrow and tall**; see `TECHNIQUES.md` "Text" for size and font size |
+| `kind` | see the table below, defaults to `speech` |
+| `text` | the text to render, verbatim. Use `\n` for line breaks |
+| `desc` | **position + speaker**, written by you |
+| `vertical` | if omitted, follows the page `vertical`; set `true`/`false` to override individually (not in the form; only when writing the page by hand) |
 
-### kind 可用值
+### Available `kind` values
 
-| 值 | 界面名 | 拼进去的措辞 | 什么时候用 |
+| Value | UI name | Wording inserted | When to use |
 | --- | --- | --- | --- |
-| `speech` | 对话 | white oval speech bubble, thin black outline | 默认 |
-| `speech-notail` | 对话·无指向 | …no tail, no point, round bubbles | **说话人不在画面里**（POV、画外音） |
-| `shout` | 喊叫 | jagged spiky speech bubble | 2–6 字的短促喊叫 |
-| `whisper` | 小声 | small round white speech bubble, tail of tiny circles | 耳语、不敢出声 |
-| `tremble` | 颤抖 | white speech bubble with a shaky wavy outline | 哭腔、发抖 |
-| `thought` | 内心 | white cloud-shaped thought bubble, scalloped edge | 内心独白（要有虚线小圆指向本人，见 TECHNIQUES） |
-| `heart` | 心之声 | speech bubble with a dashed outline | 心动、撒娇的声音 |
-| `narration` | 旁白·白框 | narration in a plain white rectangular box with a thin black border | 描述性旁白，压在复杂画面上也能读清 |
-| `narration-bare` | 旁白·裸字 | narration printed directly on the artwork, no box, thin white outline | 无框旁白，靠白色描边浮起来 |
-| `sfx` | 拟声词 | hand-lettered sound effect, bold brush strokes, no bubble | 拟声词，字号调大 |
+| `speech` | Dialogue | white oval speech bubble, thin black outline | Default |
+| `speech-notail` | Dialogue · no direction | …no tail, no point, round bubbles | **Speaker is not in the frame** (POV, off-screen voice) |
+| `shout` | Shout | jagged spiky speech bubble | short, sharp shouts of 2–6 characters |
+| `whisper` | Whisper | small round white speech bubble, tail of tiny circles | whispering, not daring to speak up |
+| `tremble` | Trembling | white speech bubble with a shaky wavy outline | sobbing voice, shaking |
+| `thought` | Inner thought | white cloud-shaped thought bubble, scalloped edge | inner monologue (needs dotted small circles pointing at the person, see TECHNIQUES) |
+| `heart` | Heart voice | speech bubble with a dashed outline | heart-fluttering, coquettish sounds |
+| `narration` | Narration · white box | narration in a plain white rectangular box with a thin black border | descriptive narration, still legible over a complex image |
+| `narration-bare` | Narration · bare text | narration printed directly on the artwork, no box, thin white outline | boxless narration, floating via a thin white outline |
+| `sfx` | Sound effect | hand-lettered sound effect, bold brush strokes, no bubble | sound effects; increase the font size |
 
-**气泡没有「尾巴方向」字段**：形态只由 `kind` 决定，谁说的写进 `desc`。
+**Bubbles have no "tail direction" field**: their shape is determined only by `kind`; write who is speaking in `desc`.
 
-### `desc` 的推荐写法
+### Recommended way to write `desc`
 
 ```
 in the TOP LEFT of PANEL ONE, SPOKEN BY CHARACTER ONE - SHION
 in the LOWER RIGHT of PANEL ONE, between PANEL ONE and PANEL THREE, SPOKEN BY CHARACTER TWO - TOUMA
 in the LEFT EDGE of PANEL TWO. It is the narrator, not a character speaking.
-laid over the CENTRE of PANEL ONE          ← 拟声词只写位置
+laid over the CENTRE of PANEL ONE          ← for sound effects, write only the position
 ```
 
-不要重复气泡形状（`kind` 已经给了），`desc` 只回答两件事：**在哪**、**谁说的**。
-尾巴指错人怎么救 → `TECHNIQUES.md`「文字」。
+Don't repeat the bubble shape (`kind` already provides it); `desc` answers only two questions: **where**, and **who is speaking**.
+If a tail points at the wrong person → `TECHNIQUES.md` "Text".
 
-### 竖排的限制
+### Limitations of vertical text
 
-- 竖排气泡和名牌里**数字写汉字**：`720日元` → `七百二十日元`。阿拉伯数字在竖排里会叠成乱码
-- 人名中间**不留半角空格**：`白石 凛` 的空格会被画成圆圈 `O`，写 `白石凛`
-- 屏幕、书页等画面内的横排文字照常写阿拉伯数字
+- In vertical bubbles and name tags, **write numbers as words**: `720 yen` → `seven hundred and twenty yen`. Arabic numerals pile up into garbled text in vertical layout
+- **No half-width space inside personal names**: the space in `Shiraishi Rin` will be drawn as a circle `O`; write `ShiraishiRin`
+- Horizontal text inside the image (screens, book pages, etc.) uses Arabic numerals as normal
 
 ---
 
 ## 6. native
 
-语义层覆盖不到时的逃生口，直接把字段写进 Moss JSON：
+An escape hatch when the semantic layer can't cover something: write fields directly into the Moss JSON.
 
-| 字段 | 值 |
+| Field | Value |
 | --- | --- |
 | `label` | `object` / `text` / `character` |
-| `text` | `label: text` 时必填 |
-| `caption` | 原样拼进产物 |
+| `text` | Required when `label: text` |
+| `caption` | inserted verbatim into the output |
 
-`native` 没有 `desc`——要写的内容直接放 `caption`。编辑器里它显示为虚线框。
+`native` has no `desc` — put the content directly in `caption`. In the editor it appears as a dashed box.
 
 ---
 
 ## 7. tags / palette
 
-两个可选字段，原样透传进 Moss JSON 的同名位置。
+Two optional fields, passed through verbatim to the same-named locations in the Moss JSON.
 
-**tags**：只在这个元素容易被画错时写，3–6 个全小写英文短词，多词用下划线。
+**tags**: only write them when the element is likely to be drawn wrong; 3–6 all-lowercase short English words, with underscores for multi-word terms.
 
 ```jsonc
 "tags": ["convenience_store", "fluorescent_light"]
 ```
 
-text 项可以用它标文字性质（`ui_text`、`calligraphy`）。只标「这是什么」，不重复 `desc`。
+text items can use them to mark the nature of the text (`ui_text`, `calligraphy`). Only mark "what this is"; don't repeat `desc`.
 
-**palette**：只在颜色是硬要求时写，`#RRGGBB` 3–5 个，按面积从大到小；文字项固定两个（文字色 + 底色）。
+**palette**: only write it when color is a hard requirement; 3–5 `#RRGGBB` values, ordered from largest area to smallest; text items always have two (text color + background color).
 
 ```jsonc
 "palette": ["#1F3D2B", "#F2E8DA"]
 ```
 
-普通题材省略。写了 palette 也仍要在 `desc` 里描述色彩关系。
+Omit for ordinary subjects. Even with a palette, still describe the color relationships in `desc`.
 
 ---
 
-## 8. 坐标
+## 8. Coordinates
 
-只有一套：**左上原点、绝对像素 `[x1,y1,x2,y2]`**。
+Only one system: **top-left origin, absolute pixels `[x1,y1,x2,y2]`**.
 
-- 整数，`x1 < x2`、`y1 < y2`
-- 四边留 8–16px 安全边
-- 中心原点 `yxyx` 的换算由编译器做，**不要手算**；换算公式见 `MOSSS_LAYOUT.md`
+- Integers, `x1 < x2`, `y1 < y2`
+- Leave an 8–16px safety margin on all four sides
+- Conversion to the center-origin `yxyx` is done by the compiler, **don't calculate it by hand**; see `MOSSS_LAYOUT.md` for the formula
 
-## 9. 尺寸
+## 9. Size
 
-`size` 是 `[宽, 高]`，**都必须是 16 的倍数**（要保证 `W/2`、`H/2` 是整数）。
+`size` is `[width, height]`, **both must be multiples of 16** (so that `W/2` and `H/2` are integers).
 
-项目档位 `size`：`page` 768×1280 / `page-hd` 1152×1920 / `square` 1024×1024 / `wide` 1536×1024。
-新建项目用 `--canvas` 直接给像素。**尺寸怎么挑见 `TECHNIQUES.md`「尺寸」**。
+Project presets `size`: `page` 768×1280 / `page-hd` 1152×1920 / `square` 1024×1024 / `wide` 1536×1024.
+For a new project, use `--canvas` to give pixels directly. **See `TECHNIQUES.md` "Size" for how to choose**.
 
-## 10. 校验不变量
+## 10. Validation invariants
 
-`compile` 会拦下这些（`error` 就不能渲染）：
+`compile` blocks these (`error` means it can't be rendered):
 
-1. `bbox` 四个整数，`x1<x2`、`y1<y2`
-2. `size` 是 16 的倍数
-3. 页面 id 形如 `p01`，项目 slug 是 ASCII
-4. 图片只增不改，文件名是内容 sha256
-5. item 的 `id` 稳定，改内容不换 id
-6. 类型必须在 `config/manga.mjs` 的 `TYPES` 里；`required` 字段不能空
-7. 非出血形状不能越界（越界是警告，出血形状除外）
+1. `bbox` has four integers, `x1<x2`, `y1<y2`
+2. `size` is a multiple of 16
+3. Page id shaped like `p01`, project slug is ASCII
+4. Images are only added, never modified; the filename is the content sha256
+5. An item's `id` is stable; changing content doesn't change the id
+6. Types must be in `config/manga.mjs`'s `TYPES`; `required` fields can't be empty
+7. Non-bleed shapes can't go out of bounds (out of bounds is a warning, except for bleed shapes)
 
-## 11. 编译产物
+## 11. Compiled output
 
-发给 ComfyUI 的顶层只有四个字段：
+The top level sent to ComfyUI has only four fields:
 
 ```jsonc
 { "summary": {...}, "items": [...], "bbox_coord_space": "abs_centralized", "bbox_format": "yxyx" }
 ```
 
-`summary` 有 `meta` / `canvas` / `caption` 三个键；`width` / `height` 不进产物（只用于换算）。
-`canvas` 由格数和文字数决定：多格或多条文字是 `multi_panel`，否则 `single`。
+`summary` has three keys: `meta` / `canvas` / `caption`; `width` / `height` are not in the output (only used for conversion).
+`canvas` is determined by the panel count and text count: multiple panels or multiple pieces of text → `multi_panel`, otherwise `single`.
 
 ---
 
@@ -354,125 +354,125 @@ text 项可以用它标文字性质（`ui_text`、`calligraphy`）。只标「�
 
         { "id": "v004", "page": "p01", "image": "/media/<slug>/<sha>.png",
           "kind": "edit", "base": "v003",
-          "editPrompt": "把左上角气泡的尾巴删掉", "prompt": "包好的整句…",
+          "editPrompt": "Delete the tail of the top-left speech bubble", "prompt": "the wrapped full sentence…",
           "workflow": "edit.json", "ms": 32400 },
     ],
 }
 ```
 
-- `kind`：`render` 渲染 / `edit` 修图
-- `base`：修图出发的那一版，可能是 `render` 也可能是 `edit`（界面上会推荐从渲染版改，连续编辑容易偏移）
-- `overlay` + `marks`：修图时圈过区域才有——画好标记的整页图（存在 `images/`）和标记清单（`[{tool,color}]`）
-- 历史只读。切 `currentByPage` 只影响预览用哪一版，改不动已生成的图
-- `versions/<id>.json` 存着当次完整提示词（渲染是 `promptJson`，修图是 `editPrompt` + 包好的 `prompt`）
+- `kind`: `render` render / `edit` edit
+- `base`: the version the edit started from; may be a `render` or an `edit` (the UI recommends editing from a render, since consecutive edits drift)
+- `overlay` + `marks`: only present when regions were circled during an edit — the marked-up full-page image (stored in `images/`) and the mark list (`[{tool,color}]`)
+- History is read-only. Changing `currentByPage` only affects which version the preview uses; it can't modify an already generated image
+- `versions/<id>.json` stores the complete prompt for that run (`promptJson` for renders, `editPrompt` + the wrapped `prompt` for edits)
 
 ## 13. journal.jsonl
 
-每次写入一行，`rev` 单调递增；网页「变更」页签就是按页聚合这些操作。
-`op` 取值：`create` `add` `remove` `bbox` `text` `field` `page`。
+One line per write, `rev` increases monotonically; the web UI's "Changes" tab aggregates these operations by page.
+`op` values: `create` `add` `remove` `bbox` `text` `field` `page`.
 
 ---
 
-## 14. 扩展：config/manga.mjs
+## 14. Extensions: config/manga.mjs
 
-方言全在一个文件里：词表、页面字段、item 类型、句子模板、`buildSummary`。
-编译、校验、右栏表单、画布标签都直接 import 它。
+The whole dialect lives in one file: vocabularies, page fields, item types, sentence templates, `buildSummary`.
+Compilation, validation, the right-hand form, and canvas labels all import it directly.
 
 ```js
-export const PAGE = [ … ];      // 页面字段
-export const TYPES = [ … ];     // item 类型
-export const SNIPPETS = { … };  // 句子模板
+export const PAGE = [ … ];      // page fields
+export const TYPES = [ … ];     // item types
+export const SNIPPETS = { … };  // sentence templates
 export function buildSummary({ page, items }) { … }
 ```
 
-少了字段、枚举没选项、`default` 越界，`node tools/check.mjs` 会报出来。
+Missing fields, enums without options, an out-of-range `default` — `node tools/check.mjs` reports them.
 
-### 14.1 词表
+### 14.1 Vocabularies
 
-每张词表是数组，一项是 `{ value, label, phrase }`：
+Each vocabulary is an array; one entry is `{ value, label, phrase }`:
 
-| 键 | 是什么 |
+| Key | What it is |
 | --- | --- |
-| `value` | 存进 page.json 的值 |
-| `label` | 右栏下拉、画布标签上显示的字 |
-| `phrase` | 拼进提示词的英文 |
+| `value` | the value stored in page.json |
+| `label` | the text displayed in the right-hand dropdown and on canvas labels |
+| `phrase` | the English inserted into the prompt |
 
 ```js
 export const CAMERAS = [
-  { value: 'eye', label: '平视', phrase: 'eye-level shot' },
-  { value: 'high', label: '俯视', phrase: 'high-angle shot looking down' },
+  { value: 'eye', label: 'Eye level', phrase: 'eye-level shot' },
+  { value: 'high', label: 'High angle', phrase: 'high-angle shot looking down' },
 ];
 ```
 
-有的项多带自己专用的键，就写在那一项里：
+Some entries carry extra keys specific to them; write them in that entry:
 
-- `STYLES`：`meta`（进 `summary.meta`）、`phrase`（summary 开头那一句，整页只写一次）
-- `SHAPES`：`bleed: true`（可以超出画布，校验时不再报越界，且不拼边框）
-- `BUBBLES`：只有 `value` / `label` / `phrase`，形态由 `kind` 决定
+- `STYLES`: `meta` (goes into `summary.meta`), `phrase` (the opening sentence of the summary, written once per page)
+- `SHAPES`: `bleed: true` (may extend beyond the canvas, no out-of-bounds warning during validation, and no border appended)
+- `BUBBLES`: only `value` / `label` / `phrase`; shape is determined by `kind`
 
-改措辞就改 `phrase`；加一个机位就在数组里加一项，下拉和提示词同时就有了。
+To change wording, change `phrase`; to add a camera, add an entry to the array — the dropdown and the prompt both get it at once.
 
-### 14.2 字段
+### 14.2 Fields
 
-页面字段和 item 字段是同一种格式：
+Page fields and item fields share the same format:
 
 ```js
-{ key: 'camera', type: 'enum', label: '机位', options: CAMERAS, default: 'medium', canvas: true }
+{ key: 'camera', type: 'enum', label: 'Camera', options: CAMERAS, default: 'medium', canvas: true }
 ```
 
-- `type`：`text` / `longtext` / `number` / `enum` / `bool` / `tags` / `palette`
-- `enum` 的 `options` 可以是数组（引用常量或就地写），也可以是**函数** `(ctx) => 选项数组`。
-  `ctx` = `{ item, page, characters }`：角色下拉（`ref`）和变种下拉（`variant`）就是靠它
-  按当前项目和当前格子动态拼选项的，所以它们只是普通 `enum`，没有专用字段类型
-- `hint`：字段下面那行灰字，字符串或 `(ctx) => 字符串`（返回空串就不显示）
-- `default`：新建 item 时的初值，枚举必须出现在 `options` 里；`bool` 不写 `default` 时按 `true` 算
-- `required`：右栏表单标星
-- `canvas: true`：这一项的值会出现在画布左上角的标签里
-- `advanced: true`：右栏默认收进「高级选项」折叠块，只显示一行摘要；
-  这一项本来就有值时会自动展开，收起时摘要上会写「已填 n」。
-  `summary.meta` / `summary.caption` / `caption` / `tags` / `palette` 就是这么收起来的
+- `type`: `text` / `longtext` / `number` / `enum` / `bool` / `tags` / `palette`
+- An `enum`'s `options` can be an array (referencing a constant or written inline), or a **function** `(ctx) => array of options`.
+  `ctx` = `{ item, page, characters }`: the character dropdown (`ref`) and variant dropdown (`variant`) rely on it to build options
+  dynamically from the current project and the current panel, so they're just ordinary `enum`s with no dedicated field type
+- `hint`: the grey line below the field; a string or `(ctx) => string` (returning an empty string hides it)
+- `default`: the initial value for a new item; an enum's default must appear in `options`; a `bool` without `default` counts as `true`
+- `required`: marks the field with an asterisk in the right-hand form
+- `canvas: true`: this field's value appears in the label at the top-left of the canvas
+- `advanced: true`: the right-hand form folds it into an "Advanced options" block by default, showing only a one-line summary;
+  if the field already has a value it expands automatically, and the collapsed summary reads "n filled".
+  `summary.meta` / `summary.caption` / `caption` / `tags` / `palette` are folded this way
 
-### 14.3 类型
+### 14.3 Types
 
 ```js
 {
-  key: 'panel',          // 存进 page.json 的 type
-  label: '面板',          // 按钮与右栏标题
-  role: 'panel',         // 算作面板格数（只用来数，不参与编号）
-  fields: [ … ],         // 右栏表单按这个生成；note/caption/tags/palette 从 BASE_FIELDS 继承
-  compile({ item, page, resolveCharacter }) { … },   // 返回 { label, caption, text?, tags?, palette? }，bbox 由核心补
+  key: 'panel',          // the type stored in page.json
+  label: 'Panel',        // button and right-hand heading
+  role: 'panel',         // counted as a panel (only for counting, not numbering)
+  fields: [ … ],         // the right-hand form is generated from this; note/caption/tags/palette inherited from BASE_FIELDS
+  compile({ item, page, resolveCharacter }) { … },   // returns { label, caption, text?, tags?, palette? }; bbox is filled in by the core
 }
 ```
 
-`compile` 拿到 `{ item, page, resolveCharacter }`：
-`resolveCharacter(ref, variant)` 返回**已经合并好基础 + 变种**的角色（`{ name, look, … }`，找不到返回 `null`），
-只有 `character` 那种要把外貌拼进格子的类型才用得上它（「角色信息位置」= `当前 Item`）。
-同文件里的辅助函数只有 `textLayoutOf`（竖排/横排）和 `panelsOf`（数格数）。
-**编号、定位、九宫格一概不计算**——版式由作者写在 `desc` 里。
+`compile` receives `{ item, page, resolveCharacter }`:
+`resolveCharacter(ref, variant)` returns a character with **base + variant already merged** (`{ name, look, … }`, `null` if not found).
+Only types that append appearance into the panel (character info placement = `Current Item`) need it.
+The only helper functions in the same file are `textLayoutOf` (vertical/horizontal) and `panelsOf` (count panels).
+**Numbering, positioning, and grid layouts are never computed** — layout is written by the author in `desc`.
 
-### 14.4 句子模板
+### 14.4 Sentence templates
 
-`SNIPPETS` 里是整句模板，`{xxx}` 是占位符（`{n}` 面板数、`{panels}` / `{texts}` 数量、`{order}` 阅读顺序那句）。
-改句子时保留占位符。改完这些句子，所有页面的 summary 都跟着变。
+`SNIPPETS` contains whole-sentence templates; `{xxx}` are placeholders (`{n}` panel count, `{panels}` / `{texts}` counts, `{order}` the reading-order sentence).
+Keep the placeholders when editing sentences. Once these sentences change, every page's summary changes with them.
 
 ### 14.5 buildSummary
 
-`items` 已经是编译后的 Moss item，返回 `{ meta, canvas, caption }`。`caption` 的拼装顺序：
+`items` are already compiled Moss items; returns `{ meta, canvas, caption }`. `caption` assembly order:
 
-1. **前半段**：填了 `page.summaryCaption` 就整段用它；没填就用自动骨架
-   （画风 → 格数 → 文字锁 → `page.scene`；`page.note` 是备注，不进这里）
-2. **后半段**：`<|character_list|>` 角色表，从本页 character 项按 **`ref` + `variant`** 去重自动生成
-   （同一个人同页用了两个变种就占两行，名字各带各的变种标；「角色信息位置」是 `当前 Item` 的格子不进）。
-   手写 `summaryCaption` 时**整段覆盖，连角色表也不追加**
+1. **First half**: if `page.summaryCaption` is set, use it verbatim for the whole thing; otherwise use the automatic skeleton
+   (art style → panel count → text locks → `page.scene`; `page.note` is a note and doesn't go here)
+2. **Second half**: the `<|character_list|>` Characters block, auto-generated by deduplicating this page's character items by **`ref` + `variant`**
+   (if the same person uses two variants on one page, it takes two rows with each variant tag in the name; panels with character info placement = `Current Item` are not included).
+   Writing `summaryCaption` by hand **replaces everything, and doesn't append the Characters block either**
 
-### 14.6 画布标签
+### 14.6 Canvas labels
 
-画布左上角那行字由字段声明上的 `canvas: true` 决定，不写死在画布代码里：
+The line of text at the top-left of the canvas is determined by `canvas: true` on field declarations, not hard-coded in the canvas code:
 
 ```
-面板3 · 中景 / 矩形
-气泡 · 对话
+Panel 3 · Medium shot / Rect
+Bubble · Dialogue
 ```
 
-规则：类型名开头（`panel` 带序号），只列 `canvas: true` 的字段，空值跳过，枚举取 `label`，
-用 `·` 连类型和值、`/` 连多个值。
+Rule: start with the type name (`panel` carries its number), list only fields with `canvas: true`, skip empty values, take `label` for enums,
+join the type and values with `·`, and multiple values with `/`.

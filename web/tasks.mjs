@@ -1,13 +1,13 @@
-// 任务 store（全局单例）：一条 SSE 连到 /api/stream，全站共享。
+// Task store (global singleton): one SSE connection to /api/stream, shared site-wide.
 //
-// 为什么单独抽出来：生成状态以前塞在编辑器里（gen / busyGen / jobsRef），
-// 换个页面就丢、也没法在别处显示。现在服务器是唯一真相，这里只做镜像：
-//   - 打开页面先 GET /api/tasks 拿一次快照
-//   - 之后靠 SSE 的 task 事件增量更新
-//   - 断线重连成功后再拉一次，防止漏事件
+// Why a separate module: generation state used to live in the editor (gen / busyGen / jobsRef),
+// it was lost on navigation and could not be shown elsewhere. The server is the single source of truth; this is just a mirror:
+//   - On open, GET /api/tasks once for a snapshot
+//   - Then update incrementally via SSE task events
+//   - After a successful reconnect, fetch again to avoid missing events
 //
-// archive 事件（磁盘文件更动）不在这里处理，原样转发给订阅者：
-// 「要不要刷新这一页」得看编辑器手上的 rev，不该由 store 猜。
+// archive events (disk changes) are not handled here, just forwarded to subscribers:
+// Whether to refresh a page depends on the editor's rev, not on a guess by the store.
 
 import { api, useEffect, useState } from './lib.mjs';
 
@@ -28,7 +28,7 @@ const archiveListeners = new Set();
 const taskListeners = new Set();
 const resyncListeners = new Set();
 
-/** 每次（重）连成功 +1：协调者看到它变就整体重拉一次 */
+/** Increments on every (re)connect: the coordinator sees the change and does a full refetch */
 let epoch = 0;
 
 function readCollapsed() {
@@ -43,7 +43,7 @@ function writeCollapsed(value) {
   try {
     localStorage.setItem(DOCK_KEY, value ? '1' : '0');
   } catch {
-    /* 存不了就只在本次会话里生效 */
+    /* If saving fails, apply for this session only */
   }
 }
 
@@ -75,7 +75,7 @@ function parse(event) {
   }
 }
 
-/** 同 id 合并，新任务插到最前 */
+/** Merge by id; new tasks go to the front */
 function merge(task) {
   if (!task?.id) return;
   const index = state.tasks.findIndex((one) => one.id === task.id);
@@ -96,13 +96,13 @@ export async function refreshTasks() {
   publish();
 }
 
-/** 幂等：重复调用只连一条 */
+/** Idempotent: repeated calls keep a single connection */
 export function connectTasks() {
   if (started) return;
   started = true;
   refreshTasks();
   openSource();
-  // 心跳：SSE 断着的时候也不至于一直显示旧状态
+  // Heartbeat: avoid showing stale state forever while SSE is down
   setInterval(() => {
     if (!state.connected) refreshTasks();
   }, 10000);
@@ -124,7 +124,7 @@ function openSource() {
     if (!task) return;
     merge(task);
     publish();
-    // 协调者（web/realtime.mjs）靠这个在「任务完成」时直接刷新页面，不等文件系统
+    // The coordinator (web/realtime.mjs) uses this to refresh the page on task completion, without waiting for the filesystem
     for (const fn of taskListeners) fn(task);
   });
   source.addEventListener('archive', (event) => {
@@ -143,7 +143,7 @@ function openSource() {
     state.connected = true;
     if (reconnected) epoch += 1;
     publish();
-    // 连上（含重连）后补一次快照：断线期间完成的任务不至于漏掉
+    // Fetch a snapshot after (re)connecting so tasks completed while offline are not missed
     if (reconnected) refreshTasks();
   };
   source.onerror = () => {
@@ -151,7 +151,7 @@ function openSource() {
       state.connected = false;
       publish();
     }
-    // 服务器重启后 EventSource 有时会停在 CLOSED，不会自己再连：重建一条
+    // After a server restart, EventSource can stay CLOSED and never reconnect: rebuild it
     if (source && source.readyState === EventSource.CLOSED) {
       if (reconnectTimer) return;
       reconnectTimer = setTimeout(() => {
@@ -162,7 +162,7 @@ function openSource() {
   };
 }
 
-/** 提交任务后不等 SSE，先本地插一条 */
+/** After submitting, insert locally without waiting for SSE */
 export function trackTask(task) {
   if (!task?.id) return;
   merge(task);
@@ -194,7 +194,7 @@ export function setDockCollapsed(collapsed) {
   publish();
 }
 
-/** 清空已完成：只从界面上抹掉，不动存档 */
+/** Clear finished: remove from the UI only, do not touch the archive */
 export function clearFinished() {
   for (const task of state.tasks) {
     if (task.status === 'done' || task.status === 'error') state.hidden.add(task.id);
@@ -202,19 +202,19 @@ export function clearFinished() {
   publish();
 }
 
-/** 订阅磁盘变动（archive 事件），返回取消函数 */
+/** Subscribe to disk changes (archive events); returns an unsubscribe function */
 export function onArchive(fn) {
   archiveListeners.add(fn);
   return () => archiveListeners.delete(fn);
 }
 
-/** 订阅任务流转（task 事件）：出图完成时用它直接刷新页面 */
+/** Subscribe to task transitions (task events): used to refresh the page when rendering finishes */
 export function onTask(fn) {
   taskListeners.add(fn);
   return () => taskListeners.delete(fn);
 }
 
-/** 服务器要求整体重拉（比如文件监听器重建过） */
+/** Server requested a full refetch (e.g. file watcher was rebuilt) */
 export function onResync(fn) {
   resyncListeners.add(fn);
   return () => resyncListeners.delete(fn);
@@ -231,7 +231,7 @@ export function useTasks() {
   return snap;
 }
 
-/** 这一页最新的任务：活动中的优先，否则最近一条 */
+/** Latest task for a page: active first, otherwise the most recent */
 export function useTaskForPage(pageId) {
   const { tasks } = useTasks();
   if (!pageId) return null;
@@ -239,7 +239,7 @@ export function useTaskForPage(pageId) {
   return mine.find((t) => t.status === 'queued' || t.status === 'running') || mine[0] || null;
 }
 
-/** 排在这条任务前面的还有几个（在跑的算一个） */
+/** How many tasks are ahead of this one (the running one counts as one) */
 export function queueAhead(tasks, task) {
   if (!task || task.status !== 'queued') return 0;
   const queued = tasks

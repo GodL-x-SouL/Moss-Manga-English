@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// 预览服务器：给人和 Agent 看/改漫画存档用。
+// Preview server: for humans and Agents to view/edit the manga archive.
 //   node server.mjs                 → http://127.0.0.1:5123
 //   MOSS_ARCHIVE=/path node server.mjs
 //
-// 不做 Agent、不做对话：改内容由用户点，或由外部 Agent 走 CLI。
+// No agent, no conversation: content changes are made by the user clicking, or by external Agents via the CLI.
 
 import { createServer } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -48,7 +48,7 @@ const CONFIG = await readConfig(CONFIG_DIR);
 const ARCHIVE = resolveArchiveDir(CONFIG, process.env.MOSS_ARCHIVE);
 const WEB = resolve(import.meta.dirname, 'web');
 const CORE = resolve(import.meta.dirname, 'core');
-// 版本号只在 package.json 里写一次，/api/health 跟着它走
+// The version is written only once in package.json; /api/health follows it
 const VERSION = (() => {
   try {
     return JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version || '0.0.0';
@@ -59,21 +59,21 @@ const VERSION = (() => {
 
 const bus = new EventEmitter();
 bus.setMaxListeners(32);
-// 生成任务表 + 队列：网页点生成、Agent 用 CLI 出图，最后都记到这里
+// Generation task table + queue: clicking Generate in the web UI and rendering via the CLI all end up here
 const tasks = createTasks({ emit: (type, task) => bus.emit(type, task) });
 
-// ---------------------------------------------------------------- 存档监听
-// CLI / Agent 直接改存档（写页面 JSON、出图）不会经过服务器，这里盯着目录，
-// 变了就通过 SSE 推给网页，省得手动刷新。
+// ---------------------------------------------------------------- Archive watcher
+// CLI / Agent changes to the archive (writing page JSON, rendering) do not go through the server, so we watch the directory;
+// changes are pushed to the web UI via SSE so there is no need to refresh manually.
 //
-// 判断「要不要刷新」靠 rev / 版本号比较，不靠时间窗：
-// 时间窗会漏事件（网页刚存完、Agent 紧接着改，那次改动就永久丢了）。
+// Whether to refresh is decided by comparing rev / version numbers, not by a time window:
+// a time window can miss events (if the web UI saves and an Agent changes it right after, that change is lost forever).
 
 const WATCH_DEBOUNCE = 300;
 let pendingChanges = new Map();
 let watchTimer = null;
 
-/** 只关心页面、版本、图片、项目文件；日志/pid/日志滚动一律忽略 */
+/** Only care about pages, versions, images, project files; logs/pid/log rotation are ignored */
 function classifyPath(rel) {
   const parts = String(rel).split(/[\\/]/).filter(Boolean);
   if (parts[0] !== 'projects' || parts.length < 3) return null;
@@ -87,7 +87,7 @@ function classifyPath(rel) {
   return null;
 }
 
-/** 每个项目已经见过的版本号：用来认出「谁出了新版图」 */
+/** Version ids already seen per project: used to detect who produced a new image */
 const knownVersions = new Map();
 
 async function rememberVersions(slug) {
@@ -103,8 +103,8 @@ async function seedVersions() {
 }
 
 /**
- * 新出现的版本 = 外面出的图（CLI / Agent）。
- * 网页自己点生成的那条已经有任务了，用 byVersion / recentlyTouched 排掉，避免一条结果两条任务。
+ * Newly appearing versions = images produced externally (CLI / Agent).
+ * The one the web UI generated already has a task; filter it out with byVersion / recentlyTouched so one result does not create two tasks.
  */
 async function attributeVersions(slug) {
   const store = await getVersions(ARCHIVE, slug).catch(() => ({ items: [] }));
@@ -139,7 +139,7 @@ async function flushChanges() {
   pendingChanges = new Map();
   if (!items.length) return;
 
-  // 页面事件带上 rev：客户端拿它和手上的 page.rev 比，比自己新才刷新
+  // Page events carry rev: the client compares it with its page.rev and only refreshes if newer
   for (const item of items) {
     if (item.kind !== 'page') continue;
     const page = await getPage(ARCHIVE, item.project, item.page).catch(() => null);
@@ -158,16 +158,16 @@ async function flushChanges() {
   }
 }
 
-// 监听器本身可能中途失效（Windows 递归监听缓冲区溢出会抛 error 然后静默停摆），
-// 所以：挂 error → 记日志 → 隔一会儿重建 → 重建成功让客户端整体重拉一次。
-// MOSS_NO_WATCH=1 可以彻底关掉监听（排查用；关掉后网页只能靠任务事件 + 轮询）。
+// The watcher itself can fail mid-run (Windows recursive watch buffer overflow throws an error then silently stalls),
+// so: attach an error handler → log → rebuild after a delay → on success make clients re-pull everything.
+// MOSS_NO_WATCH=1 disables watching entirely (for debugging; then the web UI relies only on task events + polling).
 const NO_WATCH = process.env.MOSS_NO_WATCH === '1';
 let watcher = null;
 let watchRetry = null;
 
 function startArchiveWatch() {
   if (NO_WATCH) {
-    console.error('[watch] 已按 MOSS_NO_WATCH=1 关闭文件监听');
+    console.error('[watch] File watching disabled by MOSS_NO_WATCH=1');
     return false;
   }
   try {
@@ -179,11 +179,11 @@ function startArchiveWatch() {
       watchTimer = setTimeout(flushChanges, WATCH_DEBOUNCE);
     });
     watcher.on('error', (err) => {
-      console.error(`[watch] 监听出错，准备重建：${err.message}`);
+      console.error(`[watch] Watch error, rebuilding: ${err.message}`);
       try {
         watcher?.close();
       } catch {
-        /* 已经废了 */
+        /* already dead */
       }
       watcher = null;
       if (watchRetry) return;
@@ -194,12 +194,12 @@ function startArchiveWatch() {
     });
     return true;
   } catch (err) {
-    console.error(`[watch] 监听存档失败（外部改动不会自动刷新）：${err.message}`);
+    console.error(`[watch] Failed to watch archive (external changes will not refresh automatically): ${err.message}`);
     return false;
   }
 }
 
-// ---------------------------------------------------------------- 小工具
+// ---------------------------------------------------------------- Utilities
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -227,7 +227,7 @@ async function body(req, limit = 8 * 1024 * 1024) {
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > limit) throw Object.assign(new Error('请求体过大'), { status: 413 });
+    if (size > limit) throw Object.assign(new Error('Request body too large'), { status: 413 });
     chunks.push(chunk);
   }
   const raw = Buffer.concat(chunks).toString('utf8');
@@ -235,11 +235,11 @@ async function body(req, limit = 8 * 1024 * 1024) {
   try {
     return JSON.parse(raw);
   } catch (err) {
-    throw Object.assign(new Error(`JSON 解析失败：${err.message}`), { status: 400 });
+    throw Object.assign(new Error(`Failed to parse JSON: ${err.message}`), { status: 400 });
   }
 }
 
-/** data:image/png;base64,… → { buffer, ext }；不是图片就返回 null */
+/** data:image/png;base64,... -> { buffer, ext }; return null if not an image */
 function decodeDataUrl(raw) {
   const text = String(raw || '').trim();
   const hit = text.match(/^data:image\/(png|jpeg|jpg|webp);base64,([\s\S]+)$/i);
@@ -260,7 +260,7 @@ async function sendFile(res, file, type) {
     });
     createReadStream(file).pipe(res);
   } catch {
-    fail(res, 404, '文件不存在');
+    fail(res, 404, 'File not found');
   }
 }
 
@@ -284,8 +284,8 @@ function sse(res) {
 const safe = (name) => String(name).replace(/[^a-zA-Z0-9._-]/g, '');
 
 /**
- * 存档指纹：只读 stat（不读内容），文件一变指纹就变。
- * 客户端每几秒比对一次，万一 fs.watch 漏事件也能自己发现该刷新了。
+ * Archive fingerprint: stat only (no content read); the fingerprint changes when a file changes.
+ * Clients compare it every few seconds, so even if fs.watch misses an event they can discover a refresh is needed.
  */
 async function statLine(file) {
   try {
@@ -296,7 +296,7 @@ async function statLine(file) {
   }
 }
 
-/** 页面文件的修改时间：直接改 JSON（不经过 savePage）时 rev 不变，得靠它认出来 */
+/** Page file mtime: when JSON is edited directly (not via savePage), rev does not change, so this is how we detect it */
 async function pageMtime(slug, pageId) {
   try {
     const info = await stat(join(ARCHIVE, 'projects', slug, 'pages', `${pageId}.json`));
@@ -318,7 +318,7 @@ async function revisionStamp(slug) {
   return createHash('sha1').update(parts.join('|')).digest('hex').slice(0, 12);
 }
 
-// ---------------------------------------------------------------- 路由
+// ---------------------------------------------------------------- Routes
 
 async function route(req, res, url) {
   const path = decodeURIComponent(url.pathname);
@@ -357,7 +357,7 @@ async function route(req, res, url) {
     const name = safe(wfMatch[1]);
     if (method === 'GET') {
       const wf = await readWorkflow(CONFIG_DIR, name);
-      // 带上占位符清单：设置弹窗要按它决定显示哪些参数
+      // Include the placeholder list: the settings dialog uses it to decide which params to show
       return json(res, 200, { ...wf, ...checkWorkflow(wf.raw) });
     }
     if (method === 'PUT') {
@@ -385,7 +385,7 @@ async function route(req, res, url) {
 
   if (path === '/api/ack' && method === 'POST') return json(res, 200, await ack(ARCHIVE));
 
-  // 任务列表：网页只读，队列由服务器内部推进
+  // Task list: read-only for the web UI; the queue is advanced internally by the server
   if ((path === '/api/tasks' || path === '/api/jobs') && method === 'GET') {
     const project = url.searchParams.get('project') || '';
     const limit = Math.min(200, Number(url.searchParams.get('limit')) || 50);
@@ -394,7 +394,7 @@ async function route(req, res, url) {
     return json(res, 200, path === '/api/jobs' ? { ...out, jobs: out.tasks } : out);
   }
 
-  // CLI 播报：出图开始 / 心跳 / 结束。这是「渲染中也能看到任务」的来源。
+  // CLI announcements: render start / heartbeat / finish. This is how tasks are visible during rendering.
   if (path === '/api/tasks/external' && method === 'POST') {
     const payload = await body(req);
     const op = String(payload.op || '');
@@ -402,7 +402,7 @@ async function route(req, res, url) {
     const pageId = safe(payload.page || '');
 
     if (op === 'start') {
-      if (!slug || !pageId) return fail(res, 400, '缺少 project / page');
+      if (!slug || !pageId) return fail(res, 400, 'Missing project / page');
       const page = await getPage(ARCHIVE, slug, pageId).catch(() => null);
       const task = tasks.announce({
         externalId: String(payload.externalId || ''),
@@ -418,14 +418,14 @@ async function route(req, res, url) {
 
     if (op === 'beat') {
       const id = String(payload.id || '');
-      if (!id || !tasks.get(id)) return fail(res, 404, '任务不存在');
+      if (!id || !tasks.get(id)) return fail(res, 404, 'Task not found');
       tasks.beat(id, Number.isFinite(payload.progress) ? { progress: Number(payload.progress) } : {});
       return json(res, 200, { ok: true });
     }
 
     if (op === 'done') {
       const id = String(payload.id || '');
-      if (!id || !tasks.get(id)) return fail(res, 404, '任务不存在');
+      if (!id || !tasks.get(id)) return fail(res, 404, 'Task not found');
       tasks.finish(id, {
         ...(payload.versionId ? { versionId: String(payload.versionId) } : {}),
         ...(payload.image ? { image: String(payload.image) } : {}),
@@ -436,15 +436,15 @@ async function route(req, res, url) {
 
     if (op === 'fail') {
       const id = String(payload.id || '');
-      if (!id || !tasks.get(id)) return fail(res, 404, '任务不存在');
-      tasks.fail(id, payload.error || '出图失败');
+      if (!id || !tasks.get(id)) return fail(res, 404, 'Task not found');
+      tasks.fail(id, payload.error || 'Render failed');
       return json(res, 200, { ok: true });
     }
 
-    return fail(res, 400, `不认识的 op：${op || '（空）'}`);
+    return fail(res, 400, `Unknown op: ${op || '(empty)'}`);
   }
 
-  // 存档指纹：SSE 万一把事件漏了，客户端靠它发现「该刷新了」
+  // Archive stamp: if SSE misses an event, clients use this to notice it's time to refresh
   if (path === '/api/revision' && method === 'GET') {
     const project = safe(url.searchParams.get('project') || '');
     return json(res, 200, { stamp: await revisionStamp(project), active: tasks.active() });
@@ -454,13 +454,13 @@ async function route(req, res, url) {
     const stream = sse(res);
     const onTask = (task) => stream.send('task', task);
     const onArchive = (change) => stream.send('archive', change);
-    // 监听器重建之类的事会让客户端整体重拉一次
+    // Things like watcher restarts make the client re-pull everything
     const onResync = (info) => stream.send('resync', info);
     bus.on('task', onTask);
     bus.on('archive', onArchive);
     bus.on('resync', onResync);
     stream.send('snapshot', { tasks: tasks.list(50), active: tasks.active(), seq: tasks.lastSeq() });
-    // 长连接别被中间层掐掉
+    // Keep the long-lived connection from being cut off by intermediaries
     const ping = setInterval(() => res.write(':ping\n\n'), 15000);
     req.on('close', () => {
       clearInterval(ping);
@@ -479,15 +479,15 @@ async function route(req, res, url) {
         const store = await getVersions(ARCHIVE, project.slug);
         const pages = await listPages(ARCHIVE, project.slug);
         const latest = store.items.slice(-1)[0];
-        // 按页序的「当前采用」版本图片（空串 = 这页还没出图）
+        // Currently adopted version images in page order (empty string = page has not been rendered)
         const currentImages = pages
           .map((p) => {
             const id = currentOf(store, p.id);
             return store.items.find((v) => v.id === id)?.image || '';
           })
           .filter(Boolean);
-        // 封面固定用第一页的当前版；第一页还没出图时往后顺延，卡片不至于空着
-        // 胶片条只放封面之后的页，避免和封面重复
+        // Cover always uses page 1's current version; if page 1 has no image yet, fall through to later pages so the card is not empty
+        // The filmstrip only shows pages after the cover, to avoid duplication
         const covers = currentImages.slice(1, 4);
         withCover.push({
           slug: project.slug,
@@ -523,7 +523,7 @@ async function route(req, res, url) {
     const slug = safe(projMatch[1]);
     const rest = projMatch[2] || '';
     const project = await getProject(ARCHIVE, slug);
-    if (!project && rest !== '') return fail(res, 404, '项目不存在');
+    if (!project && rest !== '') return fail(res, 404, 'Project not found');
 
     if (rest === '') {
       if (method === 'GET') return json(res, 200, project);
@@ -548,7 +548,7 @@ async function route(req, res, url) {
       if (method === 'GET') {
         const pages = await listPages(ARCHIVE, slug);
         const versions = await getVersions(ARCHIVE, slug);
-        // 左页序列显示这一页**当前采用**的那版，不是最新那版
+        // The left page list shows the **currently adopted** version, not the latest one
         const coverOf = (pageId) => {
           const current = currentOf(versions, pageId);
           const picked = versions.items.find((v) => v.id === current);
@@ -574,7 +574,7 @@ async function route(req, res, url) {
       const pageId = safe(pageMatch[1]);
       const action = pageMatch[2];
       const page = await getPage(ARCHIVE, slug, pageId);
-      if (!page) return fail(res, 404, '页面不存在');
+      if (!page) return fail(res, 404, 'Page not found');
 
       if (action === 'compile' && method === 'POST') {
         const compiled = compilePage(page, await getProject(ARCHIVE, slug));
@@ -584,7 +584,7 @@ async function route(req, res, url) {
       if (action === 'render' && method === 'POST') {
         const payload = await body(req);
         const config = await readConfig(CONFIG_DIR);
-        if (tasks.activeFor(slug, page.id)) return fail(res, 409, '这一页已经有一个生成任务在排队或正在跑了');
+        if (tasks.activeFor(slug, page.id)) return fail(res, 409, 'This page already has a render task queued or running');
         const task = tasks.add({
           project: slug,
           page: page.id,
@@ -610,12 +610,12 @@ async function route(req, res, url) {
       }
 
       if (action === 'edit' && method === 'POST') {
-        // 涂鸦图是整页 PNG 的 data URL，比普通请求大得多
+        // The overlay is a data URL of the full-page PNG, much larger than a normal request
         const payload = await body(req, 32 * 1024 * 1024);
         const config = await readConfig(CONFIG_DIR);
         const overlay = decodeDataUrl(payload.overlay);
-        if (payload.overlay && !overlay) return fail(res, 400, '涂鸦图格式不对：要 data:image/png;base64,…');
-        if (tasks.activeFor(slug, page.id)) return fail(res, 409, '这一页已经有一个任务在排队或正在跑了');
+        if (payload.overlay && !overlay) return fail(res, 400, 'Invalid overlay format: expected data:image/png;base64,...');
+        if (tasks.activeFor(slug, page.id)) return fail(res, 409, 'This page already has a task queued or running');
         const task = tasks.add({
           project: slug,
           page: page.id,
@@ -650,7 +650,7 @@ async function route(req, res, url) {
       if (method === 'GET') {
         const store = await getVersions(ARCHIVE, slug);
         const items = store.items.filter((v) => v.page === page.id);
-        // 修图用「当前采用的那一版」
+        // Editing uses the currently adopted version
         const base = sourceVersion(store, page.id);
         return json(res, 200, {
           page,
@@ -664,7 +664,7 @@ async function route(req, res, url) {
         const payload = await body(req);
         const next = { ...page, ...payload, id: page.id };
         if (!payload.replaceItems) {
-          // 局部更新：按 id 合并，避免把没提到的 item 删掉
+          // Partial update: merge by id, so unmentioned items are not deleted
           const map = new Map(page.items.map((it) => [it.id, it]));
           for (const item of payload.items || []) {
             if (item?.id && map.has(item.id)) map.set(item.id, { ...map.get(item.id), ...item });
@@ -701,13 +701,13 @@ async function route(req, res, url) {
   return false;
 }
 
-// ---------------------------------------------------------------- 静态
+// ---------------------------------------------------------------- Static files
 
 async function serveStatic(req, res, path) {
   const rel = path === '/' ? 'index.html' : path.replace(/^\/+/, '');
   const file = resolve(join(WEB, rel));
-  if (!file.startsWith(WEB + sep) && file !== WEB) return fail(res, 403, '越界访问');
-  if (!existsSync(file)) return fail(res, 404, '未找到');
+  if (!file.startsWith(WEB + sep) && file !== WEB) return fail(res, 403, 'Out-of-bounds access');
+  if (!existsSync(file)) return fail(res, 404, 'Not found');
   if (rel === 'index.html') {
     let html = await readFile(file, 'utf8');
     const vendored = existsSync(join(WEB, 'vendor', 'preact.mjs'));
@@ -729,7 +729,7 @@ function importmap(vendored) {
   return `<script type="importmap">${JSON.stringify({ imports: map })}</script>`;
 }
 
-// ---------------------------------------------------------------- 启动
+// ---------------------------------------------------------------- Startup
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
@@ -737,33 +737,33 @@ const server = createServer(async (req, res) => {
     const handled = await route(req, res, url);
     if (handled !== false) return;
     if (req.method === 'GET') return await serveStatic(req, res, url.pathname);
-    return fail(res, 404, '未找到');
+    return fail(res, 404, 'Not found');
   } catch (err) {
     if (res.headersSent) return res.end();
     const status = err.status || 500;
     if (status >= 500) console.error('[error]', err);
-    fail(res, status, err.message || '服务器内部错误');
+    fail(res, status, err.message || 'Internal server error');
   }
 });
 
 await ensureConfig(CONFIG_DIR);
 await ensureArchive(ARCHIVE);
-// 先记下现有版本号，之后新增的才算「外部出的图」
+// Record existing version ids first; only later additions count as externally produced images
 await seedVersions();
 startArchiveWatch();
 
-// 外部任务的心跳看门狗：CLI 崩了别让浮窗永远停在「生成中…」
+// Heartbeat watchdog for external tasks: if the CLI crashes, don't leave the panel stuck on 'Generating...'
 setInterval(() => {
   if (tasks.sweep()) bus.emit('task-dirty');
 }, 5000).unref();
 
-// CLI 靠这个文件找到预览服务器（播报出图进度用）
+// The CLI uses this file to find the preview server (for reporting render progress)
 const SERVER_INFO = join(ARCHIVE, 'server.json');
 async function writeServerInfo() {
   try {
     await writeFile(SERVER_INFO, `${JSON.stringify({ url: `http://${HOST}:${PORT}`, port: PORT, pid: process.pid, at: new Date().toISOString() }, null, 2)}\n`, 'utf8');
   } catch (err) {
-    console.error(`[server] 写 server.json 失败（CLI 播报会退化）：${err.message}`);
+    console.error(`[server] Failed to write server.json (CLI reporting will degrade): ${err.message}`);
   }
 }
 async function clearServerInfo() {
@@ -771,7 +771,7 @@ async function clearServerInfo() {
     const info = JSON.parse(await readFile(SERVER_INFO, 'utf8'));
     if (info?.pid === process.pid) await rm(SERVER_INFO, { force: true });
   } catch {
-    /* 没有就算了 */
+    /* nothing to do if absent */
   }
 }
 
@@ -780,16 +780,16 @@ server.listen(PORT, HOST, async () => {
   const state = await readState(ARCHIVE);
   await writeServerInfo();
   console.log('');
-  console.log(`  MOSS 漫画预览  http://${HOST}:${PORT}`);
-  console.log(`  配置 ${CONFIG_DIR}`);
-  console.log(`  存档 ${ARCHIVE}（rev ${state.rev}）`);
-  console.log(`  ComfyUI ${config.comfy.url} · 工作流 ${config.workflow.name || '（未设置）'} · 参数 ${Object.keys(config.params || {}).length} 个`);
+  console.log(`  MOSS Manga Preview  http://${HOST}:${PORT}`);
+  console.log(`  Config ${CONFIG_DIR}`);
+  console.log(`  Archive ${ARCHIVE} (rev ${state.rev})`);
+  console.log(`  ComfyUI ${config.comfy.url} · Workflow ${config.workflow.name || '(not set)'} · ${Object.keys(config.params || {}).length} params`);
   console.log('');
 });
 
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
-    console.error(`端口 ${PORT} 被占用：PORT=5124 node server.mjs`);
+    console.error(`Port ${PORT} is in use: PORT=5124 node server.mjs`);
     process.exit(1);
   }
   throw err;

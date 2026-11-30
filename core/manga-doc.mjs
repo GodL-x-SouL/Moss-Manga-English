@@ -1,28 +1,28 @@
-// 漫画页面文档（v3）：单层 items。
+// Manga page document (v3): single-layer items.
 //
-// 页面只有一串 items，每个 item 用 type 区分：
-//   panel  —— 一个分格：坐标、形状、边框、机位、画面描述
-//   bubble —— 一条文字：坐标、气泡类型、原文、排版
-//   native —— 原生 Moss item：直接给 label/caption/text，绕过语义层（逃生口）
+// A page is just a list of items, each distinguished by type:
+//   panel  —— one panel: coordinates, shape, border, camera/shot, scene description
+//   bubble —— one text item: coordinates, bubble type, raw text, layout
+//   native —— a native Moss item: label/caption/text given directly, bypassing the semantic layer (escape hatch)
 //
-// 坐标一律「左上原点、绝对像素 [x1,y1,x2,y2]」；只有 toMoss() 做中心原点 yxyx 转换。
-// 尺寸必须是 16 的倍数，W/2 与 H/2 才是整数。
+// Coordinates always use "top-left origin, absolute pixels [x1,y1,x2,y2]"; only toMoss() converts to center-origin yxyx.
+// Dimensions must be multiples of 16, so W/2 and H/2 are integers.
 
 export const GRID = 16;
 export const DEFAULT_SIZE = [768, 1280];
 
 export const SIZE_PRESETS = {
-  page: { name: '分镜页 768×1280', size: [768, 1280], manga: true },
-  'page-hd': { name: '分镜页高清 1152×1920', size: [1152, 1920], manga: true },
-  square: { name: '方图 1024×1024', size: [1024, 1024], manga: false },
-  wide: { name: '横版 1536×1024', size: [1536, 1024], manga: false },
+  page: { name: 'Storyboard page 768×1280', size: [768, 1280], manga: true },
+  'page-hd': { name: 'Storyboard page HD 1152×1920', size: [1152, 1920], manga: true },
+  square: { name: 'Square 1024×1024', size: [1024, 1024], manga: false },
+  wide: { name: 'Landscape 1536×1024', size: [1536, 1024], manga: false },
 };
 
-// ---------------------------------------------------------------- 基础工具
+// ---------------------------------------------------------------- Basic utilities
 
 import { pageField, itemType, optionsOf, fieldsOf } from '../config/manga.mjs';
 
-/** 画风取值校验：以注册的页面字段为准，认不出就退回默认 */
+/** Art style validation: based on the registered page field, falls back to the default if unrecognized */
 function isValidStyle(value) {
   return optionsOf(pageField('style')).some((option) => option.value === value);
 }
@@ -52,13 +52,13 @@ export function pageSize(page) {
   return { width: DEFAULT_SIZE[0], height: DEFAULT_SIZE[1] };
 }
 
-/** 全局竖排开关（页面级），单个 item 可用自己的 vertical 覆盖 */
+/** Global vertical-text switch (page level); an individual item can override it with its own vertical field */
 export function isVertical(page, item) {
   if (typeof item?.vertical === 'boolean') return item.vertical;
   return page?.vertical !== false;
 }
 
-// ---------------------------------------------------------------- 坐标
+// ---------------------------------------------------------------- Coordinates
 
 export function toMoss(bbox, size) {
   const [x1, y1, x2, y2] = bbox;
@@ -95,7 +95,7 @@ export function bboxCenter(bbox) {
   return [(x1 + x2) / 2, (y1 + y2) / 2];
 }
 
-// ---------------------------------------------------------------- item 工厂
+// ---------------------------------------------------------------- Item factories
 
 export function createPanelItem(patch = {}) {
   return {
@@ -118,7 +118,7 @@ export function createBubbleItem(patch = {}) {
     kind: 'speech',
     text: '',
     size: 22,
-    // vertical 不写 = 跟随页面全局
+    // vertical not set = follow the page's global setting
     ...patch,
   };
 }
@@ -176,12 +176,12 @@ export function createPage(patch = {}) {
   };
 }
 
-// ---------------------------------------------------------------- 归一化
+// ---------------------------------------------------------------- Normalization
 
-/** 页面格式版本：v2 起「画面描述」叫 desc，caption 变成整段覆盖 */
+/** Page format version: starting with v2 the "scene description" is called desc, caption becomes a full override */
 export const SCHEMA_VERSION = 2;
 
-/** v1 → v2：把旧的 caption（当时是画面描述）搬到 desc，caption 留空 */
+/** v1 → v2: move the old caption (which was the scene description) to desc, leaving caption empty */
 function migrateItems(items) {
   return items.map((item) => {
     if (!item || item.type === 'native' || item.desc !== undefined || !item.caption) return item;
@@ -204,7 +204,7 @@ function normalizeBubbleItem(b) {
   };
 }
 
-/** 兼容 v1/v2：panels + bubbles 两套数组会被合并进 items */
+/** v1/v2 compatibility: the two arrays panels + bubbles are merged into items */
 export function normalizePage(raw = {}) {
   const size = pageSize(raw);
   const style = typeof raw.style === 'string' ? raw.style : raw.style?.preset;
@@ -214,7 +214,7 @@ export function normalizePage(raw = {}) {
   if (Array.isArray(raw.items)) {
     items = (version >= SCHEMA_VERSION ? raw.items : migrateItems(raw.items)).map((it) => normalizeItem(it, size));
   } else {
-    // v2 存档迁移
+    // v2 archive migration
     for (const p of raw.panels || []) {
       items.push(
         normalizeItem(
@@ -267,7 +267,7 @@ export function normalizePage(raw = {}) {
   return page;
 }
 
-/** 所有格子共用的可选字段：备注、整段覆盖、tags / palette */
+/** Optional fields shared by all items: note, full override, tags / palette */
 function common(raw) {
   const out = {};
   if (raw?.note) out.note = String(raw.note);
@@ -279,7 +279,7 @@ function common(raw) {
 
 function normalizeItem(raw = {}, size) {
   const bbox = normalizeBbox(raw.bbox, size);
-  // 注册表里新增的类型：不认识也原样保留，别改写成 panel
+  // Types newly added to the registry: keep unknown types as-is, don't rewrite them into panels
   if (!itemType(raw.type)) {
     if (typeof raw.type === 'string' && raw.type) {
       return { ...raw, id: raw.id || uid('it'), bbox };
@@ -298,7 +298,7 @@ function normalizeItem(raw = {}, size) {
     };
   }
   if (type && type !== 'panel') {
-    // 配置里注册的非 panel 类型（如 character）：按字段表保留，别退化成面板
+    // Non-panel types registered in config (e.g. character): keep them according to the field table, don't degrade into panels
     const kept = { type, id: raw.id || uid(type.slice(0, 2)), bbox };
     for (const field of fieldsOf(type)) {
       const value = raw[field.key];

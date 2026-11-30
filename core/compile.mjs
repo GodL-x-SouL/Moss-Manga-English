@@ -1,7 +1,7 @@
-// items → Moss Layout JSON 的通用 walker。
+// Generic walker: items → MOSS Layout JSON.
 //
-// 内核不认识任何漫画概念：类型、写法、summary 全从配置管理器取。
-//   类型与 buildSummary 来自 config/manga.mjs。
+// The engine knows nothing about manga concepts: types, wording, and summary all come from the config manager.
+//   Types and buildSummary come from config/manga.mjs.
 
 import { pageSize, toMoss } from './manga-doc.mjs';
 import { itemType, buildSummary } from '../config/manga.mjs';
@@ -11,17 +11,17 @@ import { validatePage } from './validate.mjs';
 export function compilePage(page, project = null) {
   const size = pageSize(page);
   const items = [];
-  // config 只拿到这个回调，不认识 project 结构；变种合并在 characters.mjs 里做完
+  // config only receives this callback and doesn't know the project structure; the variant merge is done in characters.mjs
   const resolveCharacter = (ref, variant) => characterById(project, ref, variant);
 
   for (const item of page.items || []) {
     const type = itemType(item.type);
     if (!type) continue;
     const compiled = type.compile({ item, page, resolveCharacter });
-    // compile 返回空值 = 这一项还不完整（例如角色项没选人），跳过
+    // A null result means this item isn't complete yet (e.g. a character item with no person chosen); skip it
     if (!compiled) continue;
 
-    // native 的字段优先：label 显式给了就用，caption 非空就整段接管（其余拼出来的全让位）
+    // Native fields take priority: an explicit label wins, and a non-empty caption takes over entirely (all other composed fields give way)
     const override = String(item.caption || '').trim();
     const out = {
       label: item.label || compiled.label,
@@ -43,7 +43,7 @@ export function compilePage(page, project = null) {
 
   const json = JSON.stringify(doc);
   const warnings = validatePage(page, doc);
-  // 角色/变种对不上只提醒，不拦渲染：角色项自身没有外貌，回退到基础 look 照样能出图
+  // A character/variant mismatch only warns, it doesn't block rendering: a character item has no appearance of its own, so falling back to the base look still produces an image
   for (const item of page.items || []) {
     if (item.type !== 'character' || !item.ref) continue;
     const char = characterById(project, item.ref, item.variant);
@@ -52,7 +52,7 @@ export function compilePage(page, project = null) {
         warnings.push({
           level: 'warn',
           code: 'character.ref',
-          message: `角色「${item.ref}」不在角色表里，这一格只能靠 desc 自己描述`,
+          message: `Character "${item.ref}" is not in the character list; this panel can only rely on its own desc`,
           target: item.id,
         });
       }
@@ -62,7 +62,7 @@ export function compilePage(page, project = null) {
       warnings.push({
         level: 'warn',
         code: 'character.variant',
-        message: `角色「${item.ref}」没有变种「${char.missingVariant}」，已回退到基础外貌`,
+        message: `Character "${item.ref}" has no variant "${char.missingVariant}"; falling back to the base appearance`,
         target: item.id,
       });
     }

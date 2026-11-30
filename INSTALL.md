@@ -1,125 +1,125 @@
 # INSTALL
 
-给 AI 看的安装说明。按顺序做，不要跳步，也不要提前做后面的步骤。
+Installation instructions for AI. Do them in order; don't skip steps or do later steps ahead of time.
 
-两条前提：
+Two prerequisites:
 
-- **没拿到工作流 JSON 之前，不要问「哪些参数要做成占位符」**——你不知道里面有什么节点、哪些值值得暴露，问了用户也没法回答。
-- 安装阶段不要读 `core/`、`scripts/`、`web/`、`tools/` 的代码，也不要读 `references/MOSSS_LAYOUT.md`。这些只在加功能、改 bug 时才看。
+- **Before you have the workflow JSON, don't ask "which parameters should be placeholders"** — you don't know what nodes it contains or which values are worth exposing, and the user can't answer either.
+- During installation, don't read the code in `core/`, `scripts/`, `web/`, `tools/`, or `references/MOSSS_LAYOUT.md`. These are only for adding features or fixing bugs.
 
-## 1. 确认项目位置
+## 1. Confirm the project location
 
-先问用户：
+Ask the user first:
 
-> 「我打算把漫画工作台放在 `/当前工作区路径`，可以吗？还是你想放到别的目录？」
+> "I plan to put the manga workbench in `/current-workspace-path`, is that OK? Or would you like it in a different directory?"
 
-- 用户说可以 → 就在当前工作区落地
-- 用户给了别的路径 → 到那个目录落地，并在后续所有命令里用它
-- **不要**放到技能/临时目录；这里会成为长期项目根，`data/` 里是作品
+- If the user agrees → set it up in the current workspace
+- If the user gives another path → set it up in that directory and use it in all subsequent commands
+- **Don't** put it in a skill/temp directory; this will become the long-term project root, with works in `data/`
 
-## 2. 拉取项目
+## 2. Clone the project
 
 ```bash
 git clone https://github.com/Lotus0614/moss-manga-studio.git .
-# 或者把压缩包解到当前目录
+# Or extract the archive into the current directory
 ```
 
-拉完目录里应该有：`manga.mjs`、`config/`、`core/`、`scripts/`、`web/`、`references/`、`start.bat`。
+After cloning, the directory should contain: `manga.mjs`, `config/`, `core/`, `scripts/`, `web/`, `references/`, `start.bat`.
 
-**不要**在此时手动建 `data/`——下一步会生成。
+**Don't** manually create `data/` at this point — the next step will generate it.
 
-## 3. 初始化
+## 3. Initialize
 
 ```bash
 node manga.mjs init
 ```
 
-它会创建：
+It creates:
 
 ```
-config/config.json        ComfyUI 地址、当前工作流、出图参数
-config/workflows/         放工作流 JSON
-data/                     存档（projects/ images/ state.json）
+config/config.json        ComfyUI address, current workflow, generation parameters
+config/workflows/         Where workflow JSONs go
+data/                     Archive (projects/ images/ state.json)
 ```
 
-`config/manga.mjs` 是方言文件（词表、类型、句式），随代码一起下来，不用生成；已存在的 `config.json` 不会被覆盖。
+`config/manga.mjs` is the dialect file (word lists, types, sentence patterns); it ships with the code, no need to generate it; an existing `config.json` won't be overwritten.
 
-## 4. 配 ComfyUI
+## 4. Configure ComfyUI
 
-问用户：
+Ask the user:
 
-> 「ComfyUI 跑在哪个地址？默认 `http://127.0.0.1:8188`。」
+> "What address is ComfyUI running at? Default is `http://127.0.0.1:8188`."
 
 ```bash
 node manga.mjs config set comfy.url=http://127.0.0.1:8188
-node manga.mjs doctor          # 应该显示 ComfyUI 可连
+node manga.mjs doctor          # Should show ComfyUI is reachable
 ```
 
-连不上时确认：ComfyUI 是否启动、端口是否被改、是否在另一台机器（远程要带 `http://IP:端口`）。
+If you can't connect, check: whether ComfyUI is running, whether the port was changed, and whether it's on another machine (for remote, use `http://IP:port`).
 
-## 5. 要工作流 JSON
+## 5. Get the workflow JSON
 
-**这一步只要 JSON，别问参数。**
+**Only get the JSON at this step; don't ask about parameters.**
 
-> 「把 ComfyUI 里调好的工作流用『导出 (API)』存成 JSON，把文件路径或内容发我。
-> 如果装了 Qwen Image 2.1 的图片编辑模型，强烈推荐把那份编辑工作流也一起发我（可选）。」
+> "Save the workflow you've set up in ComfyUI as JSON using 'Export (API)', and send me the file path or contents.
+> If you have the Qwen Image 2.1 image edit model installed, I strongly recommend sending that edit workflow too (optional)."
 
-拿到之后，先自己读一遍 JSON：顶层是 `节点 id → { class_type, inputs }` 才算 API 格式（不是 `nodes` / `links` 那种界面格式）。
+Once you have it, read the JSON yourself first: the top level must be `node id → { class_type, inputs }` to count as API format (not the `nodes` / `links` UI format).
 
-然后按 `references/WORKFLOW.md` 改：
+Then edit according to `references/WORKFLOW.md`:
 
-- 要暴露的值写成 `{{名字:默认值}}`，例如 `"steps": "{{steps:28}}"`、`"cfg": "{{cfg:6.5}}"`
-- `{{prompt}}`、`{{width}}`、`{{height}}` 保留（这三个由代码填）
-- 检查点写成 `{{ckpt:D:\models\xxx.safetensors}}`
+- Write values you want to expose as `{{name:default value}}`, e.g. `"steps": "{{steps:28}}"`, `"cfg": "{{cfg:6.5}}"`
+- Keep `{{prompt}}`, `{{width}}`, `{{height}}` (these three are filled by the code)
+- Write the checkpoint as `{{ckpt:D:\models\xxx.safetensors}}`
 
 ```bash
 node manga.mjs workflow save ./moss.api.json
 node manga.mjs workflow check
 ```
 
-### 修图工作流（可选）
+### Edit workflow (optional)
 
-编辑模型（Qwen Image Edit 之类）只做一件事：**用一句话改已经出好的图**，不改大布局。它那份 JSON **只替换三处**，别的都别动（模型、尺寸、步数、超分全在工作流里）：
+An edit model (such as Qwen Image Edit) does one thing: **change an already-generated image with a single sentence**, without changing the overall layout. In its JSON, **replace only three places**; don't touch anything else (model, dimensions, steps, and upscaling are all in the workflow):
 
-| 位置                           | 改成                 |
-| ------------------------------ | -------------------- |
-| `LoadImage` 的 `image`         | `{{image}}`          |
-| 提示词那个字符串节点的 `value` | `{{prompt}}`         |
-| `KSampler` 的 `seed`           | `{{seed}}`（必填）   |
+| Location | Change to |
+| --- | --- |
+| `image` of `LoadImage` | `{{image}}` |
+| `value` of the prompt's string node | `{{prompt}}` |
+| `seed` of `KSampler` | `{{seed}}` (required) |
 
-`{{seed}}` 不是可选项：种子写死的话，连续修图会一直复用同一颗种子，输出会明显发糊。`workflow check` 现在会把它当缺失项报出来。
+`{{seed}}` is not optional: if the seed is hardcoded, consecutive edits will keep reusing the same seed and the output will noticeably blur. `workflow check` now reports it as a missing item.
 
 ```bash
 node manga.mjs workflow save ./qwen-edit.api.json --name edit.json --no-activate
 node manga.mjs config set edit.name=edit.json
-node manga.mjs workflow check --name edit.json    # 认作「修图工作流」，要 prompt / image / seed
+node manga.mjs workflow check --name edit.json    # Recognized as an "edit workflow"; requires prompt / image / seed
 ```
 
-`--no-activate` 很重要：不加会把生图工作流也切成这份。配好之后网页设置里会同时看到「生图工作流」和「修图工作流」，页面上也会出现「修图」按钮。用户没有编辑模型就跳过这一节，网页不会出现那个按钮。
+`--no-activate` is important: without it, the generation workflow will also be switched to this one. Once configured, the web UI's settings will show both the "generation workflow" and the "edit workflow", and an "Edit" button will appear on the page. If the user has no edit model, skip this section and that button won't appear.
 
-## 6. 推荐可调参数
+## 6. Recommended adjustable parameters
 
-看过 JSON 之后才做这一步，因为是照着里面的节点提建议，不是让用户凭空列举。
+Do this step only after looking at the JSON, because you're making suggestions based on its nodes, not asking the user to list things out of thin air.
 
-> 「这个工作流里有：检查点 / 步数 / CFG / 采样器 / LoRA / 尺寸……我建议把 A、B、C 做成可填，其余固定在工作流里，行吗？」
+> "This workflow has: checkpoint / steps / CFG / sampler / LoRA / dimensions… I suggest making A, B, and C fillable, and keeping the rest fixed in the workflow, OK?"
 
-按回答把对应字段改成占位符，再 `workflow check` 确认。
+Based on the answer, change the corresponding fields to placeholders, then confirm with `workflow check`.
 
-`config/config.json` 的 `params` 里会保存这些值，网页的设置页也能改。
+These values are saved in `params` of `config/config.json` and can also be changed on the web UI's settings page.
 
-## 7. 收尾：让用户选怎么开始
+## 7. Wrap up: let the user choose how to start
 
-原样把这段发给用户：
+Send this block to the user verbatim:
 
 ```
-装好了。
+Installation complete.
 
-接下来你想怎么开始？
-A. 就在这个对话里开始画 —— 我会读 AGENTS.md，按「构思剧情 → 分镜确认 → 出图 → 你改我重出」走
-B. 新开一个对话，把这个目录当工作区 —— 那边我同样按 AGENTS.md 工作
-C. 先看看界面 —— 双击 start.bat，或者我现在帮你跑 node manga.mjs serve
+How would you like to start?
+A. Start drawing right here in this conversation — I'll read AGENTS.md and follow "brainstorm story → confirm storyboard → render → you give feedback, I re-render"
+B. Start a new conversation with this directory as the workspace — I'll work by AGENTS.md there too
+C. Take a look at the UI first — double-click start.bat, or I can run node manga.mjs serve for you now
 ```
 
-- 选 **A** → 立刻读 `AGENTS.md`，进入画漫画流程
-- 选 **B** → 到此为止，不要继续
-- 选 **C** → `node manga.mjs serve --open`，把 `http://127.0.0.1:5123` 给用户，并说明「你自己也能建项目、改页面，改完我重出」
+- Choose **A** → immediately read `AGENTS.md` and enter the manga drawing workflow
+- Choose **B** → stop here, don't continue
+- Choose **C** → `node manga.mjs serve --open`, give the user `http://127.0.0.1:5123`, and explain "you can also create projects and edit pages yourself; after you edit, I'll re-render"
