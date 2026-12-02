@@ -1821,3 +1821,69 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 12px; border: 0; bac
 [data-theme="dark"] .canvas-hint .k { background: var(--surface) !important; color: var(--text) !important; border-color: var(--edge) !important; }
 [data-theme="dark"] .custom-select-list { background: #000000 !important; }
 [data-theme="dark"] .modal, [data-theme="dark"] .panel-box { background: var(--surface) !important; }
+
+/* ================================================================
+   Mobile / portrait layout: one column, horizontal page strip,
+   and slide-over workbench / properties panels.
+   ================================================================ */
+.mobile-only { display: none; }
+.mobile-backdrop { position: fixed; inset: var(--topbar-h) 0 0; background: rgba(0,0,0,0.62); z-index: 90; }
+
+@media (max-width: 700px) {
+  .topbar { gap: 6px; padding: 0 8px; }
+  .topbar .tag, .topbar .crumb { display: none; }
+  .topbar .btn { padding: 4px 7px; font-size: 11px; }
+  .brand { font-size: 11px; }
+
+  .editor {
+    display: flex;
+    flex-direction: column;
+    height: calc(100vh - var(--topbar-h));
+  }
+
+  /* Page list becomes a horizontal strip above the canvas */
+  .rail {
+    width: 100%;
+    flex: none;
+    flex-direction: row;
+    align-items: stretch;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .rail-head { display: none; }
+  .rail-list {
+    flex: 1;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    padding: 6px;
+  }
+  .pg { min-width: 84px; }
+  .pg .thumb { height: 64px; }
+  .rail-foot { flex-direction: row; border-top: 0; padding: 6px; }
+  .rail-foot .btn { flex: 1; }
+
+  .work { flex: 1; min-height: 0; }
+  .work-head { padding: 4px 8px; }
+  .work-head .input { width: auto; flex: 1; min-width: 90px; }
+  .work-head .meta { display: none; }
+  .mobile-only { display: inline-flex; }
+
+  /* Both side panels are drawers on phones */
+  .wb, .inspect { display: none; }
+  .editor.mobile-wb .wb,
+  .editor.mobile-props .inspect {
+    display: flex;
+    position: fixed;
+    top: var(--topbar-h);
+    bottom: 0;
+    z-index: 95;
+    background: var(--surface);
+    box-shadow: var(--shadow-pop);
+  }
+  .editor.mobile-wb .wb { left: 0; width: min(90vw, 320px); }
+  .editor.mobile-props .inspect { right: 0; width: min(94vw, 380px); }
+
+  .modal-mask { padding: 8px; }
+  .panel-box .row2, .panel-box .row3, .inspect .row2, .param-grid, .export-range { grid-template-columns: 1fr; }
+}

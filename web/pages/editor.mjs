@@ -72,6 +72,8 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   const [current, setCurrent] = useState('');
   const [selection, setSelection] = useState(null);
   const [tab, setTab] = useState('prompt');
+  // On narrow screens the workbench and properties become slide-over panels.
+  const [mobilePane, setMobilePane] = useState('none');
   const [fitScale, setFitScale] = useState(0.55);
   const [zoom, setZoom] = useState(1);
   const [showBoxes, setShowBoxes] = useState(true);
@@ -640,6 +642,7 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
 
   function showValidation() {
     openTab('prompt');
+    setMobilePane('wb');
     requestAnimationFrame(() => requestAnimationFrame(() => {
       document.getElementById('validation-panel')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     }));
@@ -663,7 +666,8 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
       ? 'No images in this page range'
       : 'No pages in this range';
 
-  return html`<div class="editor">
+  return html`<div class=${cls('editor', mobilePane !== 'none' && `mobile-${mobilePane}`)}>
+    ${mobilePane !== 'none' ? html`<div class="mobile-backdrop" onClick=${() => setMobilePane('none')} />` : null}
     <aside class="rail">
       <div class="rail-head">PAGES<div class="spacer"></div>${pages.length}</div>
       <div class="rail-list">
@@ -723,6 +727,8 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
           onInput=${(e) => mutate({ title: e.currentTarget.value })}
         />
         <span class="meta">${page.size[0]}×${page.size[1]} · ${page.items.length} items - rev ${page.rev}</span>
+        <button class="btn sm mobile-only" onClick=${() => setMobilePane(mobilePane === 'wb' ? 'none' : 'wb')}>Prompt</button>
+        <button class="btn sm mobile-only" onClick=${() => setMobilePane(mobilePane === 'props' ? 'none' : 'props')}>Properties</button>
         ${errors.length || warns.length
           ? html`<button class="status-tag ${errors.length ? 'bad' : 'warn'}" onClick=${showValidation} title="Open validation details">
               ${errors.length ? `${errors.length} errors` : `${warns.length} warnings`}
