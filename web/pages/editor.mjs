@@ -227,8 +227,9 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
     const el = stageRef.current;
     if (!el || !page) return;
     const fit = () => {
-      const w = el.clientWidth - 48;
-      const h = el.clientHeight - 48;
+      const pad = window.innerWidth <= 700 ? 20 : 48;
+      const w = el.clientWidth - pad;
+      const h = el.clientHeight - pad;
       setFitScale(Math.max(0.16, Math.min(w / page.size[0], h / page.size[1])));
     };
     fit();

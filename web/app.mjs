@@ -51,18 +51,33 @@ function Topbar({ route, onOpenSettings, onOpenProjectSettings, onOpenCharacters
   const app = useApp();
   const project = app.project;
   const page = app.page;
+  const [menuOpen, setMenuOpen] = useState(false);
   return html`<div class="topbar">
-    <div class="brand" onClick=${() => go('/projects')}>MOSS MANGA STUDIO</div>
+    <div class="brand" onClick=${() => go('/projects')}><span class="brand-full">MOSS MANGA STUDIO</span><span class="brand-short">MOSS</span></div>
     <span class="tag">PREVIEW</span>
     ${route.name === 'editor' && project
       ? html`<div class="crumb"><b>${project.name}</b>${page ? ` / Page ${page.index}${page.title ? ` · ${page.title}` : ''}` : ''}</div>`
       : html`<div class="crumb">Projects</div>`}
     <div class="spacer"></div>
-    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${() => go('/projects')}>Projects</button>` : null}
-    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenCharacters}>Characters</button>` : null}
-    ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenProjectSettings}>Project Settings</button>` : null}
+    ${route.name === 'editor'
+      ? html`<div class="mobile-nav">
+          <button class="btn ghost" title="Menu" onClick=${() => setMenuOpen((v) => !v)}>☰</button>
+          ${menuOpen
+            ? html`<div class="mobile-nav-list">
+                <button onClick=${() => { setMenuOpen(false); go('/projects'); }}>Projects</button>
+                <button onClick=${() => { setMenuOpen(false); onOpenCharacters(); }}>Characters</button>
+                <button onClick=${() => { setMenuOpen(false); onOpenProjectSettings(); }}>Project Settings</button>
+              </div>`
+            : null}
+        </div>`
+      : null}
+    <div class="nav-links">
+      ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${() => go('/projects')}>Projects</button>` : null}
+      ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenCharacters}>Characters</button>` : null}
+      ${route.name === 'editor' ? html`<button class="btn ghost" onClick=${onOpenProjectSettings}>Project Settings</button>` : null}
+    </div>
     <${ThemeToggle} />
-    <button class="btn" onClick=${onOpenSettings}>Settings</button>
+    <button class="btn" onClick=${onOpenSettings}><span class="btn-full">Settings</span><span class="btn-short">⚙</span></button>
   </div>`;
 }
 

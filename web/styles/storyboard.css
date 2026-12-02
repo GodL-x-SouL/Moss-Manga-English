@@ -1887,3 +1887,63 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 12px; border: 0; bac
   .modal-mask { padding: 8px; }
   .panel-box .row2, .panel-box .row3, .inspect .row2, .param-grid, .export-range { grid-template-columns: 1fr; }
 }
+
+/* ---- Mobile polish: compact chrome, real page thumbnails, scrollable add-bar ---- */
+.brand-short, .btn-short, .mobile-nav { display: none; }
+
+@media (max-width: 700px) {
+  .brand-full, .btn-full, .nav-links { display: none; }
+  .brand-short, .btn-short, .mobile-nav { display: inline-flex; }
+
+  .mobile-nav { position: relative; }
+  .mobile-nav-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 6px);
+    z-index: 100;
+    min-width: 180px;
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    box-shadow: var(--shadow-pop);
+    padding: 4px;
+  }
+  .mobile-nav-list button {
+    display: block;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    text-align: left;
+  }
+  .mobile-nav-list button:hover { background: var(--surface-2); }
+
+  .rail { height: auto; min-height: 72px; }
+  .rail-list { min-height: 72px; align-items: stretch; }
+  .pg { height: 64px; min-width: 88px; }
+  .pg .thumb { height: 100%; }
+  .rail-foot { height: 40px; padding: 4px 6px; }
+  .rail-foot .btn:first-child { flex: 0 0 auto; font-size: 0; padding: 4px 11px; }
+  .rail-foot .btn:first-child::before { content: '+'; font-size: 16px; }
+  .rail-foot .btn:last-child { display: none; }
+
+  .work-head { gap: 6px; }
+  .work-head > .input { flex: 1 1 100%; }
+  .work-head .btn, .work-head .status-tag { flex: 0 0 auto; }
+  .head-group.actions { flex-wrap: nowrap; gap: 5px; }
+  .head-group.actions .btn.inv { flex: 1; }
+
+  .stage { padding: 12px 8px; }
+  .canvas-ctrl.bottom {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    justify-content: flex-start;
+    padding-bottom: 2px;
+  }
+  .canvas-ctrl.bottom .btn { flex: 0 0 auto; }
+}
