@@ -318,17 +318,15 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
    */
   function onCanvasDown(event) {
     if (event.button !== 0) return;
-    if (!showBoxes) {
-      onSelect?.(null);
-      return;
-    }
-    const hits = stackAt(pointOf(event));
+    const hits = stackAt(pointOf(event)).filter((it) => showBoxes || it.type === 'bubble' || it.type === 'title');
     const held = idsOf(selection);
 
     if (!hits.length) {
       if (!event.shiftKey) onSelect?.(null);
       return;
     }
+    // Stop the browser from panning the page while a panel/bubble is being dragged on touch screens.
+    event.preventDefault();
 
     let target;
     if (event.altKey) {
@@ -512,6 +510,7 @@ export default function Canvas({ page, image, showBoxes = true, grid = 4, scale,
                   height="12"
                   onPointerDown=${(e) => {
                     e.stopPropagation();
+                    e.preventDefault();
                     startDrag(e, [selectedItem.id], mode, selectedItem.id);
                   }}
                 />`

@@ -1947,3 +1947,31 @@ input[type="range"]::-moz-range-thumb { width: 8px; height: 12px; border: 0; bac
   }
   .canvas-ctrl.bottom .btn { flex: 0 0 auto; }
 }
+
+/* Touch dragging: item shapes own their gestures, so the page never scrolls mid-drag. */
+.stage { touch-action: pan-y; }
+.item-box, .bub-shape, .bubble-shape, .overlay-text, .item-tag, .item-text, .handle, .pn-box, .pn-hit {
+  touch-action: none;
+}
+
+/* Settings and modals: keep the action buttons reachable while the body scrolls. */
+.modal > header { position: sticky; top: 0; z-index: 6; background: var(--surface); }
+.modal > footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 6;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  box-shadow: 0 -4px 12px rgba(0,0,0,0.35);
+}
+
+@media (max-width: 700px) {
+  /* Task dock would otherwise sit on top of the page strip / add-page button */
+  .task-dock {
+    top: auto;
+    bottom: 58px;
+    right: 8px;
+  }
+  .task-chip { font-size: 11px; padding: 4px 8px; }
+  .task-panel { max-height: 50vh; overflow: auto; }
+}
