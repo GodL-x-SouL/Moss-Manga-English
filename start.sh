@@ -28,7 +28,7 @@ fi
 
 cd "$BASE"
 
-PORT=5123
+PORT="${PORT:-5123}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --port|-p) PORT="$2"; shift 2 ;;

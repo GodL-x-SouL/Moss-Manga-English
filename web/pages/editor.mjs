@@ -149,11 +149,22 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
   }
 
   function scheduleCloseView() {
+    // Touch screens have no hover: leave the panel open until the user taps elsewhere.
+    if (window.matchMedia?.('(hover: none)').matches) return;
     if (viewTimer.current) clearTimeout(viewTimer.current);
     viewTimer.current = setTimeout(() => setViewOpen(false), 180);
   }
 
   useEffect(() => () => viewTimer.current && clearTimeout(viewTimer.current), []);
+
+  useEffect(() => {
+    if (!viewOpen || !window.matchMedia?.('(hover: none)').matches) return;
+    const outside = (e) => {
+      if (!document.querySelector('.view-menu')?.contains(e.target)) setViewOpen(false);
+    };
+    document.addEventListener('pointerdown', outside);
+    return () => document.removeEventListener('pointerdown', outside);
+  }, [viewOpen]);
 
   /** Also follow project changes (Agent edits characters or project settings) */
   function loadProject() {
@@ -804,7 +815,13 @@ export default function EditorPage({ projectId, pageId, config, onOpenSettings }
           >${showBoxes ? 'Hide layout info' : 'Show layout info'}</button>
           <span class="tools-sep"></span>
           <div class="view-menu" onPointerEnter=${openView} onPointerLeave=${scheduleCloseView}>
-            <span class="view-trigger">View<span class="caret">▾</span></span>
+            <span
+              class="view-trigger"
+              role="button"
+              tabindex="0"
+              onClick=${() => (viewOpen ? setViewOpen(false) : openView())}
+              onKeyDown=${(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), viewOpen ? setViewOpen(false) : openView())}
+            >View<span class="caret">▾</span></span>
             ${viewOpen
               ? html`<div class="head-pop">
                   <label class="pop-row">

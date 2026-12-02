@@ -797,7 +797,12 @@ server.on('error', (err) => {
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => {
-    void clearServerInfo().finally(() => server.close(() => process.exit(0)));
+    void clearServerInfo().finally(() => {
+      // SSE / keep-alive connections can otherwise keep server.close() waiting forever.
+      server.close(() => process.exit(0));
+      server.closeAllConnections?.();
+      setTimeout(() => process.exit(0), 1500).unref();
+    });
   });
 }
 
